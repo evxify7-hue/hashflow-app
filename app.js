@@ -409,7 +409,7 @@ const translations = {
     invited: "Приглашено", people: "человек", bonuses: "Бонусы", activity: "АКТИВНОСТЬ",
     recentInvites: "Последние приглашения", joined2days: "Пока нет приглашений",
     referralDisclaimer: "Реферальные начисления пока не подключены.", telegramAccount: "Аккаунт Telegram",
-    profileTelegramUnavailable: "Откройте приложение через Telegram", telegramId: "ID: {id}",
+    profileTelegramUnavailable: "Откройте мини-приложение кнопкой меню бота", telegramId: "ID: {id}",
     inviteFriends: "ПРИГЛАШАЙТЕ ДРУЗЕЙ", referralProgram: "Реферальная программа",
     yourAccount: "ВАШ АККАУНТ", profileSettings: "Профиль и настройки",
     profileSubtitle: "Управляйте основными параметрами аккаунта.",
@@ -476,7 +476,7 @@ const translations = {
     invited: "Invited", people: "people", bonuses: "Bonuses", activity: "ACTIVITY",
     recentInvites: "Recent invites", joined2days: "No invites yet",
     referralDisclaimer: "Referral credits are not connected yet.", telegramAccount: "Telegram account",
-    profileTelegramUnavailable: "Open the app through Telegram", telegramId: "ID: {id}",
+    profileTelegramUnavailable: "Open the Mini App using the bot's menu button", telegramId: "ID: {id}",
     inviteFriends: "INVITE FRIENDS", referralProgram: "Referral program",
     yourAccount: "YOUR ACCOUNT", profileSettings: "Profile & settings",
     profileSubtitle: "Manage your basic account preferences.",
@@ -543,7 +543,7 @@ const translations = {
     invited: "Запрошено", people: "людей", bonuses: "Бонуси", activity: "АКТИВНІСТЬ",
     recentInvites: "Останні запрошення", joined2days: "Поки немає запрошень",
     referralDisclaimer: "Реферальні нарахування поки не підключені.", telegramAccount: "Обліковий запис Telegram",
-    profileTelegramUnavailable: "Відкрийте застосунок через Telegram", telegramId: "ID: {id}",
+    profileTelegramUnavailable: "Відкрийте міні-застосунок кнопкою меню бота", telegramId: "ID: {id}",
     inviteFriends: "ЗАПРОШУЙТЕ ДРУЗІВ", referralProgram: "Реферальна програма",
     yourAccount: "ВАШ ОБЛІКОВИЙ ЗАПИС", profileSettings: "Профіль і налаштування",
     profileSubtitle: "Керуйте основними параметрами облікового запису.",
@@ -1018,6 +1018,7 @@ applyLanguage("ru");
 if (window.Telegram?.WebApp) {
   window.Telegram.WebApp.ready();
   window.Telegram.WebApp.expand();
+  renderTelegramProfile();
   if (window.APP_CONFIG?.apiBaseUrl && window.Telegram.WebApp.initData) {
     document.querySelector("#dashboard-notice").textContent = t("liveDashboardNotice");
     const walletDescription = document.querySelector('[data-i18n="walletNotConnected"]');
