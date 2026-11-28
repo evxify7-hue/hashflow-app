@@ -1,0 +1,15 @@
+name = "hashflow-api"
+main = "worker.js"
+compatibility_date = "2026-11-28"
+workers_dev = true
+preview_urls = false
+
+[vars]
+APP_ORIGIN = "https://evxify7-hue.github.io"
+TON_NETWORK = "-239"
+TONCENTER_API_URL = "https://toncenter.com/api/v3"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "hashflow-db"
+database_id = "d10c4d34-84ef-4169-b8a0-028db57b2b40"

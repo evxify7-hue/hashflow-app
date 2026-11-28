@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>HashFlow — панель администратора</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <script src="./config.js" defer></script>
+    <script src="./admin.js" defer></script>
+  </head>
+  <body>
+    <main class="app-shell admin-shell">
+      <header class="topbar">
+        <a class="brand" href="./index.html" aria-label="HashFlow — главная">
+          <span class="brand-mark" aria-hidden="true">H</span>
+          <span>hash<span class="brand-accent">flow</span></span>
+        </a>
+        <span class="preview-chip">АДМИНИСТРАТОР</span>
+      </header>
+      <section class="view active">
+        <div class="page-heading">
+          <p class="eyebrow">РУЧНАЯ ПОДГОТОВКА</p>
+          <h1>Оплаченные аренды</h1>
+          <p class="page-subtitle">После того как вы подготовили компьютер, отметьте аренду готовой. Срок 30 дней уже идёт с момента подтверждения платежа.</p>
+        </div>
+        <form class="admin-auth" id="admin-auth">
+          <label class="form-field">
+            <span>Секрет администратора</span>
+            <input id="admin-secret" type="password" autocomplete="current-password" required />
+          </label>
+          <button class="primary-button" type="submit">Загрузить ожидающие аренды</button>
+        </form>
+        <p id="admin-status" class="admin-status" role="status" aria-live="polite"></p>
+        <div class="admin-rental-list" id="admin-rental-list"></div>
+      </section>
+    </main>
+  </body>
+</html>

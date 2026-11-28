@@ -1,0 +1,411 @@
+const PRICE_TON = {
+  "pc-01": "2.4",
+  "pc-02": "4.5",
+  "pc-03": "3.9",
+  "pc-04": "5.9",
+  "pc-05": "8.5",
+  "pc-06": "16",
+  "pc-07": "19",
+  "pc-08": "22",
+  "pc-09": "29",
+  "pc-10": "59",
+  "pc-11": "3.2",
+  "pc-12": "7.2",
+  "pc-13": "10",
+  "pc-14": "27",
+  "pc-15": "36",
+  "pc-16": "43",
+  "pc-17": "72",
+  "pc-18": "79",
+  "pc-19": "95",
+  "pc-20": "129",
+};
+
+const ORDER_LIFETIME_SECONDS = 20 * 60;
+const ORDER_SETTLEMENT_GRACE_SECONDS = 60 * 60;
+const RENTAL_LIFETIME_SECONDS = 30 * 24 * 60 * 60;
+const encoder = new TextEncoder();
+
+function json(data, status = 200, origin = "") {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+      "Access-Control-Allow-Origin": origin,
+      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type, X-Telegram-Init-Data, Authorization",
+      "Vary": "Origin",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}
+
+function isAllowedOrigin(request, env) {
+  const origin = request.headers.get("Origin");
+  return origin && origin === env.APP_ORIGIN ? origin : "";
+}
+
+function corsPreflight(request, env) {
+  const origin = isAllowedOrigin(request, env);
+  if (!origin) return new Response(null, { status: 403 });
+  return new Response(null, {
+    status: 204,
+    headers: {
+      "Access-Control-Allow-Origin": origin,
+      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type, X-Telegram-Init-Data, Authorization",
+      "Access-Control-Max-Age": "600",
+      "Vary": "Origin",
+    },
+  });
+}
+
+function bytesToHex(bytes) {
+  return [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function crc16Xmodem(bytes) {
+  let crc = 0;
+  for (const byte of bytes) {
+    crc ^= byte << 8;
+    for (let bit = 0; bit < 8; bit += 1) {
+      crc = crc & 0x8000 ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff;
+    }
+  }
+  return crc;
+}
+
+function normalizeTonAddress(address) {
+  if (typeof address !== "string") return null;
+  const rawMatch = /^(-?\d+):([0-9a-f]{64})$/i.exec(address);
+  if (rawMatch) return `${Number(rawMatch[1])}:${rawMatch[2].toLowerCase()}`;
+
+  const normalizedBase64 = address.replace(/-/g, "+").replace(/_/g, "/");
+  if (!/^[A-Za-z0-9+/]{48}$/.test(normalizedBase64)) return null;
+  let decoded;
+  try {
+    decoded = Uint8Array.from(atob(normalizedBase64), (char) => char.charCodeAt(0));
+  } catch {
+    return null;
+  }
+  if (decoded.length !== 36) return null;
+  const expectedCrc = (decoded[34] << 8) | decoded[35];
+  if (crc16Xmodem(decoded.subarray(0, 34)) !== expectedCrc) return null;
+  const workchain = decoded[1] > 127 ? decoded[1] - 256 : decoded[1];
+  return `${workchain}:${bytesToHex(decoded.subarray(2, 34))}`;
+}
+
+function toNano(ton) {
+  const [whole, fraction = ""] = ton.split(".");
+  return (BigInt(whole) * 1_000_000_000n + BigInt(fraction.padEnd(9, "0"))).toString();
+}
+
+function safeEqual(left, right) {
+  if (left.length !== right.length) return false;
+  let difference = 0;
+  for (let index = 0; index < left.length; index += 1) {
+    difference |= left[index] ^ right[index];
+  }
+  return difference === 0;
+}
+
+async function hmacSha256(keyBytes, message) {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    keyBytes,
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  return new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(message)));
+}
+
+async function authenticateTelegram(request, env) {
+  if (!env.BOT_TOKEN) throw new Error("Telegram authentication is not configured.");
+  const rawData = request.headers.get("X-Telegram-Init-Data");
+  if (!rawData || rawData.length > 8192) throw new Error("Open this app from its Telegram bot.");
+
+  const params = new URLSearchParams(rawData);
+  const values = [...params.entries()];
+  if (new Set(values.map(([key]) => key)).size !== values.length) {
+    throw new Error("Invalid Telegram authentication data.");
+  }
+  const hash = params.get("hash");
+  const authDate = Number(params.get("auth_date"));
+  if (!hash || !/^[0-9a-f]{64}$/i.test(hash) || !Number.isInteger(authDate)) {
+    throw new Error("Invalid Telegram authentication data.");
+  }
+  const now = Math.floor(Date.now() / 1000);
+  if (authDate > now + 60 || now - authDate > 3600) {
+    throw new Error("Telegram session expired. Reopen the Mini App.");
+  }
+
+  const dataCheckString = values
+    .filter(([key]) => key !== "hash")
+    .map(([key, value]) => `${key}=${value}`)
+    .sort()
+    .join("\n");
+  const secretKey = await hmacSha256(encoder.encode("WebAppData"), env.BOT_TOKEN);
+  const calculatedHash = await hmacSha256(secretKey, dataCheckString);
+  const suppliedHash = Uint8Array.from(hash.match(/.{2}/g), (byte) => Number.parseInt(byte, 16));
+  if (!safeEqual(calculatedHash, suppliedHash)) {
+    throw new Error("Telegram authentication could not be verified.");
+  }
+
+  let user;
+  try {
+    user = JSON.parse(params.get("user") || "");
+  } catch {
+    throw new Error("Telegram user data is invalid.");
+  }
+  if (!user || !Number.isSafeInteger(user.id)) throw new Error("Telegram user data is invalid.");
+  return {
+    id: String(user.id),
+    username: typeof user.username === "string" ? user.username.slice(0, 64) : null,
+  };
+}
+
+function getAdminAuth(request, env) {
+  const secret = env.ADMIN_SECRET;
+  const authorization = request.headers.get("Authorization");
+  if (!secret || !authorization?.startsWith("Bearer ")) return false;
+  return safeEqual(
+    encoder.encode(authorization.slice("Bearer ".length)),
+    encoder.encode(secret),
+  );
+}
+
+async function findConfirmedPayment(order, env) {
+  if (!env.TONCENTER_API_KEY || !env.TON_RECEIVER) {
+    throw new Error("TON payment verification is not configured.");
+  }
+  const receiver = normalizeTonAddress(env.TON_RECEIVER);
+  if (!receiver) throw new Error("The configured TON receiving address is invalid.");
+
+  const params = new URLSearchParams({
+    account: receiver,
+    start_utime: String(Math.max(0, order.created_at - 60)),
+    limit: "100",
+    sort: "desc",
+  });
+  const apiRoot = env.TONCENTER_API_URL || "https://toncenter.com/api/v3";
+  if (!apiRoot.startsWith("https://")) throw new Error("TON transaction API must use HTTPS.");
+  const response = await fetch(`${apiRoot.replace(/\/+$/, "")}/transactions?${params}`, {
+    headers: { "X-API-Key": env.TONCENTER_API_KEY },
+  });
+  if (!response.ok) throw new Error("TON transaction lookup is temporarily unavailable.");
+  const result = await response.json();
+  if (!Array.isArray(result.transactions)) {
+    throw new Error("TON transaction lookup returned an invalid response.");
+  }
+
+  const expectedComment = `hashflow:${order.id}`;
+  for (const transaction of result.transactions) {
+    const message = transaction.in_msg;
+    const decoded = message?.message_content?.decoded;
+    const comment = typeof decoded?.text === "string"
+      ? decoded.text
+      : typeof decoded?.comment === "string" ? decoded.comment : "";
+    if (
+      comment !== expectedComment
+      || normalizeTonAddress(message?.destination) !== receiver
+      || message?.value !== order.amount_nano
+      || message?.bounced === true
+      || transaction.finality !== 2
+      || transaction.description?.aborted !== false
+      || transaction.now < order.created_at - 60
+      || transaction.now > order.expires_at
+    ) {
+      continue;
+    }
+    return { hash: transaction.hash, timestamp: transaction.now };
+  }
+  return null;
+}
+
+async function getRental(orderId, env) {
+  return env.DB.prepare(
+    `SELECT id, order_id, telegram_user_id, telegram_username, computer_id,
+            start_at, end_at, provisioning_status
+       FROM rentals WHERE order_id = ?`,
+  ).bind(orderId).first();
+}
+
+async function checkOrder(orderId, user, env, origin) {
+  const order = await env.DB.prepare(
+    `SELECT id, telegram_user_id, computer_id, amount_nano, status,
+            created_at, expires_at, paid_at, transaction_hash
+       FROM orders WHERE id = ? AND telegram_user_id = ?`,
+  ).bind(orderId, user.id).first();
+  if (!order) return json({ error: "Order not found." }, 404, origin);
+
+  if (order.status === "pending") {
+    const payment = await findConfirmedPayment(order, env);
+    if (payment) {
+      const paidAt = payment.timestamp;
+      const rentalId = crypto.randomUUID();
+      await env.DB.batch([
+        env.DB.prepare(
+          `UPDATE orders
+              SET status = 'paid', transaction_hash = ?, paid_at = ?
+            WHERE id = ? AND status = 'pending' AND expires_at >= ?`,
+        ).bind(payment.hash, paidAt, order.id, paidAt),
+        env.DB.prepare(
+          `INSERT OR IGNORE INTO rentals (
+             id, order_id, telegram_user_id, telegram_username, computer_id,
+             start_at, end_at, provisioning_status
+           )
+           SELECT ?, id, telegram_user_id, ?, computer_id, ?, ?, 'waiting_admin'
+             FROM orders
+            WHERE id = ? AND status = 'paid' AND transaction_hash = ?`,
+        ).bind(
+          rentalId,
+          user.username,
+          paidAt,
+          paidAt + RENTAL_LIFETIME_SECONDS,
+          order.id,
+          payment.hash,
+        ),
+      ]);
+      const updatedOrder = await env.DB.prepare(
+        "SELECT status, paid_at, transaction_hash FROM orders WHERE id = ?",
+      ).bind(order.id).first();
+      order.status = updatedOrder.status;
+      order.paid_at = updatedOrder.paid_at;
+      order.transaction_hash = updatedOrder.transaction_hash;
+    } else if (order.expires_at + ORDER_SETTLEMENT_GRACE_SECONDS < Math.floor(Date.now() / 1000)) {
+      await env.DB.prepare(
+        "UPDATE orders SET status = 'expired' WHERE id = ? AND status = 'pending'",
+      ).bind(order.id).run();
+      order.status = "expired";
+    }
+  }
+
+  const rental = order.status === "paid" ? await getRental(order.id, env) : null;
+  return json({ order, rental }, 200, origin);
+}
+
+async function handleApi(request, env, origin) {
+  const url = new URL(request.url);
+  const path = url.pathname;
+  if (request.method === "GET" && path === "/api/health") {
+    return json({ ok: true }, 200, origin);
+  }
+
+  if (path === "/api/admin/orders" && request.method === "GET") {
+    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    const { results } = await env.DB.prepare(
+      `SELECT id, telegram_user_id, telegram_username, computer_id,
+              start_at, end_at, provisioning_status
+         FROM rentals
+        WHERE provisioning_status = 'waiting_admin'
+        ORDER BY start_at ASC
+        LIMIT 100`,
+    ).all();
+    return json({ rentals: results }, 200, origin);
+  }
+
+  const readyMatch = /^\/api\/admin\/rentals\/([0-9a-f-]{36})\/ready$/i.exec(path);
+  if (readyMatch && request.method === "POST") {
+    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    const result = await env.DB.prepare(
+      `UPDATE rentals SET provisioning_status = 'ready'
+        WHERE id = ? AND provisioning_status = 'waiting_admin'`,
+    ).bind(readyMatch[1]).run();
+    if (!result.meta.changes) return json({ error: "Rental not found or already updated." }, 404, origin);
+    return json({ ok: true }, 200, origin);
+  }
+
+  if (path === "/api/orders" && request.method === "POST") {
+    const user = await authenticateTelegram(request, env);
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      return json({ error: "Request body must be valid JSON." }, 400, origin);
+    }
+    const computerId = body?.computerId;
+    const price = PRICE_TON[computerId];
+    if (!price) return json({ error: "Unknown computer selection." }, 400, origin);
+    const receiver = normalizeTonAddress(env.TON_RECEIVER);
+    if (!receiver || !env.TONCENTER_API_KEY) {
+      return json({ error: "TON payments are not configured on the server." }, 503, origin);
+    }
+
+    const now = Math.floor(Date.now() / 1000);
+    const existing = await env.DB.prepare(
+      `SELECT id, amount_nano, created_at, expires_at
+         FROM orders
+        WHERE telegram_user_id = ? AND computer_id = ? AND status = 'pending'
+          AND expires_at > ?
+        ORDER BY created_at DESC LIMIT 1`,
+    ).bind(user.id, computerId, now).first();
+    const order = existing ?? {
+      id: crypto.randomUUID(),
+      amount_nano: toNano(price),
+      created_at: now,
+      expires_at: now + ORDER_LIFETIME_SECONDS,
+    };
+    if (!existing) {
+      await env.DB.prepare(
+        `INSERT INTO orders (
+           id, telegram_user_id, telegram_username, computer_id, amount_nano,
+           status, created_at, expires_at
+         ) VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)`,
+      ).bind(
+        order.id,
+        user.id,
+        user.username,
+        computerId,
+        order.amount_nano,
+        order.created_at,
+        order.expires_at,
+      ).run();
+    }
+    return json({
+      id: order.id,
+      computerId,
+      amountNano: order.amount_nano,
+      recipient: env.TON_RECEIVER,
+      network: env.TON_NETWORK || "-239",
+      validUntil: order.expires_at,
+    }, 201, origin);
+  }
+
+  const orderMatch = /^\/api\/orders\/([0-9a-f-]{36})$/i.exec(path);
+  if (orderMatch && request.method === "GET") {
+    const user = await authenticateTelegram(request, env);
+    return checkOrder(orderMatch[1], user, env, origin);
+  }
+
+  if (request.method === "GET" && path === "/api/rentals") {
+    const user = await authenticateTelegram(request, env);
+    const { results } = await env.DB.prepare(
+      `SELECT id, computer_id, start_at, end_at, provisioning_status
+         FROM rentals
+        WHERE telegram_user_id = ?
+        ORDER BY start_at DESC
+        LIMIT 100`,
+    ).bind(user.id).all();
+    return json({ rentals: results }, 200, origin);
+  }
+
+  return json({ error: "Not found." }, 404, origin);
+}
+
+export default {
+  async fetch(request, env) {
+    const origin = isAllowedOrigin(request, env);
+    if (request.method === "OPTIONS") return corsPreflight(request, env);
+    if (!origin) return json({ error: "Origin is not allowed." }, 403);
+
+    try {
+      return await handleApi(request, env, origin);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unexpected server error.";
+      const status = /Telegram|session|user data|authentication/i.test(message) ? 401 : 503;
+      return json({ error: message }, status, origin);
+    }
+  },
+};

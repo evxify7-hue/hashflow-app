@@ -11,6 +11,8 @@
     <title>HashFlow — аренда GPU-компьютеров</title>
     <link rel="stylesheet" href="./styles.css" />
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script defer src="https://unpkg.com/@tonconnect/ui@6.0.0/dist/tonconnect-ui.min.js"></script>
+    <script src="./config.js" defer></script>
     <script src="./app.js" defer></script>
   </head>
   <body>
@@ -50,7 +52,7 @@
 
           <div class="notice">
             <span class="notice-icon" aria-hidden="true">i</span>
-            <p data-i18n="dashboardNotice">Макет интерфейса. Реальные компьютеры, начисления и выплаты не подключены.</p>
+            <p id="dashboard-notice" data-i18n="dashboardNotice">Макет интерфейса. Реальные компьютеры, оплата и статистика не подключены.</p>
           </div>
 
           <article class="balance-card">
@@ -78,15 +80,15 @@
           <div class="stats-grid">
             <article class="stat-card">
               <span class="stat-icon purple" aria-hidden="true">⌁</span>
-              <p class="stat-label" data-i18n="graphicsCards">Компьютеры</p>
-              <strong>0 <small data-i18n="active">активных</small></strong>
-              <span class="stat-note" data-i18n="currentlyRented">Сейчас арендовано</span>
+              <p class="stat-label" data-i18n="activeRentals">Компьютеры в аренде</p>
+              <strong><span id="active-rental-count">0</span> <small data-i18n="active">активных</small></strong>
+              <span class="stat-note" data-i18n="rentalPeriodNote">Срок считается с подтверждения платежа</span>
             </article>
             <article class="stat-card">
               <span class="stat-icon blue" aria-hidden="true">▤</span>
-              <p class="stat-label" data-i18n="pcsRented">Арендовано</p>
-              <strong>0 <small data-i18n="ofFive">из 5</small></strong>
-              <span class="stat-note" data-i18n="sampleRental">Доступно в каталоге</span>
+              <p class="stat-label" data-i18n="waitingAdmin">Ожидают администратора</p>
+              <strong><span id="waiting-admin-count">0</span></strong>
+              <span class="stat-note" data-i18n="adminProvisioning">Подготовка компьютера вручную</span>
             </article>
             <article class="stat-card">
               <span class="stat-icon green" aria-hidden="true">↗</span>
@@ -110,7 +112,8 @@
             <button class="text-button" data-tab="servers"><span data-i18n="allPcs">Все компьютеры</span> <span aria-hidden="true">→</span></button>
           </div>
 
-          <p class="empty-state" data-i18n="noServers">У вас пока нет арендованных компьютеров.</p>
+          <div class="rental-list" id="rental-list" hidden></div>
+          <p class="empty-state" id="empty-rentals-state" data-i18n="noServers">У вас пока нет арендованных компьютеров.</p>
 
           <button class="primary-button wide-button" data-tab="servers">
             <span aria-hidden="true">＋</span> <span data-i18n="rentPc">Выбрать компьютер</span>

@@ -366,11 +366,27 @@ const translations = {
     language: "Язык", preview: "ПРЕДПРОСМОТР", openProfile: "Открыть профиль", gpuPcPrefix: "Компьютер",
     dashboardEyebrow: "ПАНЕЛЬ УПРАВЛЕНИЯ", welcome: "Добро пожаловать,", miner: "майнер",
     previewPanel: "ПРЕДПРОСМОТР ПАНЕЛИ",
-    dashboardNotice: "Макет интерфейса. Реальные компьютеры, начисления и выплаты не подключены.",
+    dashboardNotice: "Макет интерфейса. Реальные компьютеры, оплата и статистика не подключены.",
+    liveDashboardNotice: "Оплата проверяется в сети TON. 30-дневный срок начинается после подтверждения перевода; компьютер подготавливает администратор. Прибыльность не подтверждена.",
     testBalance: "БАЛАНС", previewAvailable: "Доступно для вывода", withdraw: "Вывести",
     overview: "ОБЗОР", yourStats: "Ваша статистика", allTime: "за всё время",
     graphicsCards: "Компьютеры", currentlyRented: "Сейчас арендовано", pcsRented: "Арендовано",
     active: "активных", ofFive: "из 5", sampleRental: "Доступно в каталоге",
+    activeRentals: "Компьютеры в аренде", waitingAdmin: "Ожидают администратора",
+    rentalPeriodNote: "Срок считается с подтверждения платежа", adminProvisioning: "Подготовка компьютера вручную",
+    rentalWaitingAdmin: "Оплачено · ожидает подготовки", rentalReady: "Подготовлено администратором",
+    rentalExpired: "Срок аренды завершён", rentalDates: "До {date}",
+    paymentUnavailable: "Оплата пока не настроена. Настройте backend перед приёмом TON.",
+    telegramRequired: "Откройте приложение через Telegram, чтобы создать заказ.",
+    tonConnectUnavailable: "Не удалось загрузить TON Connect. Обновите страницу и попробуйте ещё раз.",
+    walletConnectPrompt: "Подключите TON-кошелёк, чтобы продолжить оплату.",
+    orderPreparing: "Создаём защищённый заказ…",
+    paymentWaiting: "Заказ создан. Подтвердите перевод в кошельке; затем ожидайте проверки сети TON.",
+    paymentVerifying: "Перевод отправлен кошельком. Проверяем подтверждение в блокчейне…",
+    paymentSuccess: "Перевод подтверждён. 30-дневный срок начался; компьютер ожидает подготовки администратора.",
+    paymentExpired: "Время заказа истекло. Создайте новый заказ и проверьте сумму перед подтверждением.",
+    paymentStillPending: "Оплата пока не подтверждена. Не отправляйте перевод повторно; обновите экран чуть позже.",
+    rentalFetchError: "Не удалось загрузить аренды: {error}",
     earned: "Прибыль", testData: "Нет данных", uptime: "Аптайм", last30Days: "За последние 30 дней",
     monitoring: "МОНИТОРИНГ", yourPcs: "Мои компьютеры", allPcs: "Все компьютеры",
     rentPc: "Выбрать компьютер", noServers: "У вас пока нет арендованных компьютеров.",
@@ -381,6 +397,8 @@ const translations = {
     rent: "Арендовать", dailyProfit: "Прибыльность", profitabilityUnavailable: "Нет данных",
     monthly: "в месяц", gpu: "Видеокарта", cpu: "Процессор", ram: "ОЗУ", storage: "Накопитель", power: "Блок питания",
     serverPaymentUnavailable: "Реальная аренда и оплата пока не подключены.",
+    walletConnectAction: "Подключить TON Connect",
+    walletConnected: "TON-кошелёк подключён.",
     walletAddress: "TON-адрес получателя", amountTon: "Сумма вывода (TON)",
     withdrawalLimitNote: "Вывод доступен не чаще одного раза в неделю; обработка выплат не подключена.",
     submitWithdrawal: "Отправить заявку", withdrawalAddressError: "Введите корректный TON-адрес.",
@@ -402,7 +420,7 @@ const translations = {
     prototypeVersion: "Прототип · версия 0.1.0", logOut: "Выйти из аккаунта",
     mainNavigation: "Основная навигация", home: "Главная", computers: "Компьютеры",
     referrals: "Рефералы", profile: "Профиль", close: "Закрыть", understood: "Понятно",
-    modalRentTitle: "Аренда пока недоступна", modalRentText: "Аренда и подтверждение оплаты пока не подключены.",
+    modalRentTitle: "Оплата аренды", modalRentText: "Аренда и подтверждение оплаты пока не подключены.",
     modalWithdrawTitle: "Вывод средств", modalWithdrawText: "Укажите адрес и сумму. Минимальный вывод — 15 TON, не чаще одного раза в неделю. Эта форма не отправляет реальные заявки.",
     modalWalletTitle: "TON-кошелёк", modalWalletText: "Подключение кошелька появится после настройки TonConnect и серверной проверки платежей.",
     modalSupportTitle: "Поддержка", modalSupportText: "Этот прототип работает локально. Контакт поддержки ещё не настроен.",
@@ -414,11 +432,27 @@ const translations = {
     language: "Language", preview: "PREVIEW", openProfile: "Open profile", gpuPcPrefix: "Computer",
     dashboardEyebrow: "DASHBOARD", welcome: "Welcome,", miner: "miner",
     previewPanel: "PANEL PREVIEW",
-    dashboardNotice: "Interface mockup. Real computers, accruals, and payouts are not connected.",
+    dashboardNotice: "Interface mockup. Real computers, payments, and account statistics are not connected.",
+    liveDashboardNotice: "Payments are checked on TON. The 30-day term starts after confirmation; an administrator prepares the computer manually. Profitability is not verified.",
     testBalance: "BALANCE", previewAvailable: "Available to withdraw", withdraw: "Withdraw",
     overview: "OVERVIEW", yourStats: "Your statistics", allTime: "all time",
     graphicsCards: "Computers", currentlyRented: "Currently rented", pcsRented: "Rented",
     active: "active", ofFive: "of 5", sampleRental: "Available in catalog",
+    activeRentals: "Computers rented", waitingAdmin: "Awaiting administrator",
+    rentalPeriodNote: "Term starts when payment is confirmed", adminProvisioning: "Computer is prepared manually",
+    rentalWaitingAdmin: "Paid · awaiting setup", rentalReady: "Prepared by administrator",
+    rentalExpired: "Rental term ended", rentalDates: "Until {date}",
+    paymentUnavailable: "Payments are not configured. Set up the backend before accepting TON.",
+    telegramRequired: "Open the app through Telegram to create an order.",
+    tonConnectUnavailable: "Could not load TON Connect. Refresh the page and try again.",
+    walletConnectPrompt: "Connect a TON wallet to continue with payment.",
+    orderPreparing: "Creating a secure order…",
+    paymentWaiting: "Order created. Confirm the transfer in your wallet, then wait for TON network verification.",
+    paymentVerifying: "The wallet submitted the transfer. Checking its blockchain confirmation…",
+    paymentSuccess: "Transfer confirmed. The 30-day term has started; an administrator will prepare the computer.",
+    paymentExpired: "The order expired. Create a new order and verify the amount before confirming.",
+    paymentStillPending: "Payment is not confirmed yet. Do not send it again; refresh this screen shortly.",
+    rentalFetchError: "Could not load rentals: {error}",
     earned: "Profit", testData: "No data", uptime: "Uptime", last30Days: "Last 30 days",
     monitoring: "MONITORING", yourPcs: "My computers", allPcs: "All computers",
     rentPc: "Choose a computer", noServers: "You do not have any rented computers yet.",
@@ -429,6 +463,8 @@ const translations = {
     rent: "Rent", dailyProfit: "Estimated profitability", profitabilityUnavailable: "No data",
     monthly: "per month", gpu: "Graphics card", cpu: "Processor", ram: "RAM", storage: "Storage", power: "Power supply",
     serverPaymentUnavailable: "Real rentals and payments are not connected yet.",
+    walletConnectAction: "Connect TON Connect",
+    walletConnected: "TON wallet connected.",
     walletAddress: "Recipient TON address", amountTon: "Withdrawal amount (TON)",
     withdrawalLimitNote: "Withdrawals are limited to once per week; payout processing is not connected.",
     submitWithdrawal: "Submit request", withdrawalAddressError: "Enter a valid TON address.",
@@ -450,7 +486,7 @@ const translations = {
     prototypeVersion: "Prototype · version 0.1.0", logOut: "Log out",
     mainNavigation: "Main navigation", home: "Home", computers: "Computers",
     referrals: "Referrals", profile: "Profile", close: "Close", understood: "Got it",
-    modalRentTitle: "Rental is unavailable", modalRentText: "Rentals and payment confirmation are not connected yet.",
+    modalRentTitle: "Rental payment", modalRentText: "Rentals and payment confirmation are not connected yet.",
     modalWithdrawTitle: "Withdraw funds", modalWithdrawText: "Enter an address and amount. The minimum is 15 TON, with no more than one withdrawal per week. This form does not submit real requests.",
     modalWalletTitle: "TON wallet", modalWalletText: "Wallet connection will be available after TonConnect setup and server-side payment verification.",
     modalSupportTitle: "Support", modalSupportText: "This prototype runs locally. Support contact details have not been set up.",
@@ -462,11 +498,27 @@ const translations = {
     language: "Мова", preview: "ПОПЕРЕДНІЙ ПЕРЕГЛЯД", openProfile: "Відкрити профіль", gpuPcPrefix: "Комп'ютер",
     dashboardEyebrow: "ПАНЕЛЬ КЕРУВАННЯ", welcome: "Ласкаво просимо,", miner: "майнере",
     previewPanel: "ПОПЕРЕДНІЙ ПЕРЕГЛЯД ПАНЕЛІ",
-    dashboardNotice: "Макет інтерфейсу. Реальні комп'ютери, нарахування та виплати не підключені.",
+    dashboardNotice: "Макет інтерфейсу. Реальні комп'ютери, оплату та статистику не підключено.",
+    liveDashboardNotice: "Оплату перевіряє мережа TON. 30-денний строк починається після підтвердження переказу; комп'ютер вручну готує адміністратор. Прибутковість не підтверджена.",
     testBalance: "БАЛАНС", previewAvailable: "Доступно для виведення", withdraw: "Вивести",
     overview: "ОГЛЯД", yourStats: "Ваша статистика", allTime: "за весь час",
     graphicsCards: "Комп'ютери", currentlyRented: "Зараз орендовано", pcsRented: "Орендовано",
     active: "активних", ofFive: "із 5", sampleRental: "Доступно в каталозі",
+    activeRentals: "Комп'ютери в оренді", waitingAdmin: "Очікують адміністратора",
+    rentalPeriodNote: "Строк рахується від підтвердження оплати", adminProvisioning: "Комп'ютер готується вручну",
+    rentalWaitingAdmin: "Оплачено · очікує підготовки", rentalReady: "Підготовлено адміністратором",
+    rentalExpired: "Строк оренди завершився", rentalDates: "До {date}",
+    paymentUnavailable: "Оплату ще не налаштовано. Налаштуйте backend перед прийманням TON.",
+    telegramRequired: "Відкрийте застосунок через Telegram, щоб створити замовлення.",
+    tonConnectUnavailable: "Не вдалося завантажити TON Connect. Оновіть сторінку та спробуйте ще раз.",
+    walletConnectPrompt: "Підключіть TON-гаманець, щоб продовжити оплату.",
+    orderPreparing: "Створюємо захищене замовлення…",
+    paymentWaiting: "Замовлення створено. Підтвердьте переказ у гаманці й зачекайте на перевірку мережі TON.",
+    paymentVerifying: "Гаманець надіслав переказ. Перевіряємо підтвердження в блокчейні…",
+    paymentSuccess: "Переказ підтверджено. 30-денний строк почався; комп'ютер очікує підготовки адміністратором.",
+    paymentExpired: "Час замовлення минув. Створіть нове замовлення та перевірте суму перед підтвердженням.",
+    paymentStillPending: "Оплату ще не підтверджено. Не надсилайте переказ повторно; оновіть екран трохи згодом.",
+    rentalFetchError: "Не вдалося завантажити оренди: {error}",
     earned: "Прибуток", testData: "Немає даних", uptime: "Аптайм", last30Days: "За останні 30 днів",
     monitoring: "МОНІТОРИНГ", yourPcs: "Мої комп'ютери", allPcs: "Усі комп'ютери",
     rentPc: "Обрати комп'ютер", noServers: "У вас поки немає орендованих комп'ютерів.",
@@ -477,6 +529,8 @@ const translations = {
     rent: "Орендувати", dailyProfit: "Орієнтовна прибутковість", profitabilityUnavailable: "Немає даних",
     monthly: "на місяць", gpu: "Відеокарта", cpu: "Процесор", ram: "ОЗП", storage: "Накопичувач", power: "Блок живлення",
     serverPaymentUnavailable: "Реальна оренда й оплата поки не підключені.",
+    walletConnectAction: "Підключити TON Connect",
+    walletConnected: "TON-гаманець підключено.",
     walletAddress: "TON-адреса отримувача", amountTon: "Сума виведення (TON)",
     withdrawalLimitNote: "Виведення доступне не частіше одного разу на тиждень; обробку виплат не підключено.",
     submitWithdrawal: "Надіслати заявку", withdrawalAddressError: "Введіть коректну TON-адресу.",
@@ -498,7 +552,7 @@ const translations = {
     prototypeVersion: "Прототип · версія 0.1.0", logOut: "Вийти з облікового запису",
     mainNavigation: "Основна навігація", home: "Головна", computers: "Комп'ютери",
     referrals: "Реферали", profile: "Профіль", close: "Закрити", understood: "Зрозуміло",
-    modalRentTitle: "Оренда поки недоступна", modalRentText: "Оренду та підтвердження оплати ще не підключено.",
+    modalRentTitle: "Оплата оренди", modalRentText: "Оренду та підтвердження оплати ще не підключено.",
     modalWithdrawTitle: "Виведення коштів", modalWithdrawText: "Вкажіть адресу та суму. Мінімум — 15 TON, не частіше одного разу на тиждень. Ця форма не надсилає реальні заявки.",
     modalWalletTitle: "TON-гаманець", modalWalletText: "Підключення гаманця з'явиться після налаштування TonConnect і серверної перевірки платежів.",
     modalSupportTitle: "Підтримка", modalSupportText: "Цей прототип працює локально. Контакт підтримки ще не налаштовано.",
@@ -514,6 +568,9 @@ let currentLanguage = "ru";
 let activeFilter = "all";
 let activeModal = null;
 let withdrawalStatusKey = "";
+let tonConnectUI = null;
+let checkoutInProgress = false;
+let loadedRentals = [];
 
 function t(key, replacements = {}) {
   let value = translations[currentLanguage][key] ?? translations.ru[key] ?? key;
@@ -521,6 +578,195 @@ function t(key, replacements = {}) {
     value = value.replace(`{${name}}`, replacement);
   }
   return value;
+}
+
+function apiBaseUrl() {
+  const value = window.APP_CONFIG?.apiBaseUrl?.trim();
+  if (!value) throw new Error(t("paymentUnavailable"));
+  const url = new URL(value);
+  if (url.protocol !== "https:") throw new Error(t("paymentUnavailable"));
+  return url.href.replace(/\/+$/, "");
+}
+
+async function apiRequest(path, options = {}) {
+  const initData = window.Telegram?.WebApp?.initData;
+  const headers = new Headers(options.headers || {});
+  headers.set("Content-Type", "application/json");
+  if (initData) headers.set("X-Telegram-Init-Data", initData);
+
+  const response = await fetch(`${apiBaseUrl()}${path}`, {
+    method: options.method || "GET",
+    headers,
+    body: options.body ? JSON.stringify(options.body) : undefined,
+  });
+  let data;
+  try {
+    data = await response.json();
+  } catch {
+    throw new Error(`Backend returned an invalid response (${response.status}).`);
+  }
+  if (!response.ok) throw new Error(data.error || `Backend request failed (${response.status}).`);
+  return data;
+}
+
+function getTonConnectUI() {
+  if (!window.TON_CONNECT_UI?.TonConnectUI) throw new Error(t("tonConnectUnavailable"));
+  if (!tonConnectUI) {
+    tonConnectUI = new window.TON_CONNECT_UI.TonConnectUI({
+      manifestUrl: window.APP_CONFIG?.tonConnectManifestUrl,
+      analytics: { mode: "off" },
+    });
+  }
+  return tonConnectUI;
+}
+
+function waitForTonWallet(connector) {
+  if (connector.wallet) return Promise.resolve(connector.wallet);
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    let unsubscribe = () => {};
+    const finish = (callback, value) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeout);
+      unsubscribe();
+      callback(value);
+    };
+    const timeout = window.setTimeout(
+      () => finish(reject, new Error(t("walletConnectPrompt"))),
+      120_000,
+    );
+    unsubscribe = connector.onStatusChange((wallet) => {
+      if (wallet) finish(resolve, wallet);
+    });
+    connector.openModal().catch((error) => finish(reject, error));
+  });
+}
+
+function formatRentalDate(timestamp) {
+  const locales = { ru: "ru-RU", en: "en-US", uk: "uk-UA" };
+  return new Intl.DateTimeFormat(locales[currentLanguage], {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(new Date(timestamp * 1000));
+}
+
+function renderRentals(rentals) {
+  loadedRentals = rentals;
+  const now = Math.floor(Date.now() / 1000);
+  const currentRentals = rentals.filter((rental) => rental.end_at > now);
+  const pendingAdmin = currentRentals.filter((rental) => rental.provisioning_status === "waiting_admin");
+  const list = document.querySelector("#rental-list");
+  const emptyState = document.querySelector("#empty-rentals-state");
+  list.replaceChildren();
+  document.querySelector("#active-rental-count").textContent = String(currentRentals.length);
+  document.querySelector("#waiting-admin-count").textContent = String(pendingAdmin.length);
+
+  for (const rental of rentals) {
+    const computer = computers.find((item) => item.id === rental.computer_id);
+    if (!computer) continue;
+    const expired = rental.end_at <= now;
+    const row = document.createElement("article");
+    row.className = "rental-row";
+
+    const symbol = document.createElement("span");
+    symbol.className = `server-symbol ${computer.color}`;
+    symbol.textContent = computer.model.slice(0, 2).toUpperCase();
+
+    const info = document.createElement("span");
+    info.className = "server-info";
+    const name = document.createElement("strong");
+    name.textContent = `${t("gpuPcPrefix")} ${computer.model}`;
+    const date = document.createElement("span");
+    date.textContent = t("rentalDates", { date: formatRentalDate(rental.end_at) });
+    info.append(name, date);
+
+    const status = document.createElement("span");
+    status.className = `rental-status${expired ? " expired" : ""}`;
+    status.textContent = expired
+      ? t("rentalExpired")
+      : rental.provisioning_status === "ready" ? t("rentalReady") : t("rentalWaitingAdmin");
+    row.append(symbol, info, status);
+    list.append(row);
+  }
+
+  list.hidden = rentals.length === 0;
+  emptyState.hidden = rentals.length > 0;
+}
+
+async function refreshRentals() {
+  const { rentals } = await apiRequest("/api/rentals");
+  if (!Array.isArray(rentals)) throw new Error("Rental list response is invalid.");
+  renderRentals(rentals);
+}
+
+async function waitForPaymentConfirmation(orderId) {
+  for (let attempt = 0; attempt < 36; attempt += 1) {
+    await new Promise((resolve) => window.setTimeout(resolve, 5000));
+    const { order } = await apiRequest(`/api/orders/${encodeURIComponent(orderId)}`);
+    if (order.status === "paid") return true;
+    if (order.status === "expired") throw new Error(t("paymentExpired"));
+  }
+  return false;
+}
+
+async function startRentalCheckout(computer, button) {
+  if (checkoutInProgress) return;
+  checkoutInProgress = true;
+  if (button) button.disabled = true;
+  try {
+    if (!window.Telegram?.WebApp?.initData) throw new Error(t("telegramRequired"));
+    showModal(t("modalRentTitle"), t("walletConnectPrompt"), "₮");
+    const connector = getTonConnectUI();
+    await waitForTonWallet(connector);
+
+    document.querySelector("#modal-text").textContent = t("orderPreparing");
+    const order = await apiRequest("/api/orders", {
+      method: "POST",
+      body: { computerId: computer.id },
+    });
+    if (!order.id || !order.amountNano || !order.recipient || !order.network) {
+      throw new Error("Backend returned incomplete payment details.");
+    }
+
+    const { beginCell } = await import("https://esm.sh/@ton/core@0.63.1?bundle");
+    const payload = beginCell()
+      .storeUint(0, 32)
+      .storeStringTail(`hashflow:${order.id}`)
+      .endCell()
+      .toBoc()
+      .toString("base64");
+    document.querySelector("#modal-text").textContent = t("paymentWaiting");
+    await connector.sendTransaction({
+      validUntil: order.validUntil,
+      network: order.network,
+      messages: [{
+        address: order.recipient,
+        amount: order.amountNano,
+        payload,
+      }],
+    });
+
+    document.querySelector("#modal-text").textContent = t("paymentVerifying");
+    if (await waitForPaymentConfirmation(order.id)) {
+      await refreshRentals();
+      document.querySelector("#modal-text").textContent = t("paymentSuccess");
+    } else {
+      document.querySelector("#modal-text").textContent = t("paymentStillPending");
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Checkout failed unexpectedly.";
+    if (activeModal) {
+      document.querySelector("#modal-title").textContent = t("modalRentTitle");
+      document.querySelector("#modal-text").textContent = message;
+    } else {
+      showModal(t("modalRentTitle"), message, "!");
+    }
+  } finally {
+    checkoutInProgress = false;
+    if (button?.isConnected) button.disabled = false;
+  }
 }
 
 function formatSpec(spec) {
@@ -550,6 +796,7 @@ function applyLanguage(language) {
     chip.classList.toggle("selected", chip.dataset.filter === activeFilter);
   });
   renderServers(activeFilter);
+  if (loadedRentals.length) renderRentals(loadedRentals);
   if (activeModal === "withdrawal") {
     document.querySelector("#modal-title").textContent = t("modalWithdrawTitle");
     document.querySelector("#modal-text").textContent = t("modalWithdrawText");
@@ -683,10 +930,15 @@ document.addEventListener("click", (event) => {
   if (action === "close-modal") closeModal();
   if (action === "rent") {
     const computer = computers.find((item) => item.id === actionButton.dataset.server);
-    if (computer) showModal(t("modalRentTitle"), t("serverPaymentUnavailable"), "⌁");
+    if (computer) void startRentalCheckout(computer, actionButton);
   }
   if (action === "withdraw") showWithdrawalModal();
-  if (action === "wallet") showModal(t("modalWalletTitle"), t("modalWalletText"), "₮");
+  if (action === "wallet") {
+    void Promise.resolve()
+      .then(() => waitForTonWallet(getTonConnectUI()))
+      .then(() => showToast(t("walletConnected")))
+      .catch((error) => showModal(t("modalWalletTitle"), error.message, "₮"));
+  }
   if (action === "support") showModal(t("modalSupportTitle"), t("modalSupportText"), "?");
   if (action === "logout") showToast(t("toastLogout"));
   if (action === "copy") void copyReferral();
@@ -738,4 +990,12 @@ applyLanguage("ru");
 if (window.Telegram?.WebApp) {
   window.Telegram.WebApp.ready();
   window.Telegram.WebApp.expand();
+  if (window.APP_CONFIG?.apiBaseUrl && window.Telegram.WebApp.initData) {
+    document.querySelector("#dashboard-notice").textContent = t("liveDashboardNotice");
+    const walletDescription = document.querySelector('[data-i18n="walletNotConnected"]');
+    if (walletDescription) walletDescription.textContent = t("walletConnectAction");
+    refreshRentals().catch((error) => {
+      showToast(t("rentalFetchError", { error: error.message }));
+    });
+  }
 }

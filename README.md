@@ -1,0 +1,82 @@
+# HashFlow — Telegram Mini App
+
+The static frontend is hosted at `https://evxify7-hue.github.io/hashflow-app/`. It supports Russian, English, and Ukrainian, and the catalog contains 20 computer configurations.
+
+## Current deployment
+
+- Cloudflare Worker: `https://hashflow-api.evxify7-hashflow.workers.dev`
+- Cloudflare D1 database `hashflow-db` is created and its schema is applied.
+- Mainnet secrets are configured in Cloudflare; their values are never stored in this repository.
+- `config.js` points the frontend to the Worker. Publish the frontend files below to GitHub Pages before accepting orders.
+- Set the bot's Mini App URL in BotFather to `https://evxify7-hue.github.io/hashflow-app/`.
+
+## What the payment flow does
+
+- The user opens the Mini App in Telegram, selects a computer, and approves a TON transfer using TON Connect.
+- A Cloudflare Worker verifies Telegram `initData`, creates an order using the server-side catalog price, and checks the incoming TON transaction through Toncenter.
+- An order is paid only when the receiving address, exact nanoTON amount, unique order comment, transaction success, and finality match.
+- Once confirmed, the paid rental is recorded for 30 days starting at the transaction time. It appears in the user's dashboard as awaiting manual computer setup.
+- An administrator prepares the computer and marks the rental ready in `admin.html`.
+
+The app does not connect to physical PCs or GPU infrastructure, provision machine access, or calculate/guarantee profitability. The administrator must fulfill each rental separately. TON transfers are irreversible; test the flow with testnet before enabling mainnet payments.
+
+## Deploy the backend
+
+The backend is in `backend/`. It uses Cloudflare Workers and D1. Cloudflare offers free usage quotas, but check current limits and the Toncenter API plan before accepting payments.
+
+1. Install Node.js/npm and sign in to the Cloudflare account:
+
+   ```sh
+   npx wrangler login
+   ```
+
+2. The production D1 database ID is already configured in `backend/wrangler.toml`. To recreate the database schema on a fresh setup:
+
+   ```sh
+   npx wrangler d1 execute hashflow-db --remote --file=./schema.sql
+   ```
+
+3. Obtain credentials only if setting up a new Cloudflare environment:
+   - In [@BotFather](https://t.me/BotFather), use `/mybots`, select your bot, and open **API Token**. If the bot does not exist yet, use `/newbot`.
+   - In [@toncenter](https://t.me/toncenter), choose **Manage API Keys** → keep the Free plan or choose another plan → **Create API Key**. Create a key for Mainnet.
+   - Use your public TON receiving address for `TON_RECEIVER`. For `ADMIN_SECRET`, generate a unique random value and save it in a password manager.
+
+4. Add secrets directly to Cloudflare. Never put them in frontend files, GitHub, or chat. Run the helper from a terminal; it hides each value while you type and sends it directly to Wrangler:
+
+   ```sh
+   bash setup-secrets.sh
+   ```
+
+   Choose a unique, randomly generated `ADMIN_SECRET` and save it in your password manager. The script does not display or save the secret values locally.
+
+5. Deploy or update:
+
+   ```sh
+   npx wrangler deploy
+   ```
+
+6. If the Worker URL changes, update `apiBaseUrl` in the root `config.js`. Do not add a trailing path.
+
+The Worker is configured for TON mainnet (`-239`). To test first, change `TON_NETWORK` in `backend/wrangler.toml` to `-3` and set `TONCENTER_API_URL` to `https://testnet.toncenter.com/api/v3`; use a testnet API key and a testnet receiving wallet. Do not test by sending real TON.
+
+## Publish the frontend
+
+Upload the root frontend files to the existing `main` branch in GitHub:
+
+- `index.html`, `app.js`, `styles.css`
+- `config.js`, `tonconnect-manifest.json`, `icon.svg`
+- `admin.html`, `admin.js`
+
+GitHub Pages should publish from `main` / `/(root)`. The TON Connect manifest must be reachable at `https://evxify7-hue.github.io/hashflow-app/tonconnect-manifest.json`. Open the site from the Telegram bot; direct browser visits do not have valid Telegram authentication data and cannot create orders.
+
+The admin page is `https://evxify7-hue.github.io/hashflow-app/admin.html`. It requires `ADMIN_SECRET`, which is sent to the Worker over HTTPS and kept only in the open page's memory. Do not share that secret.
+
+## Local preview
+
+From the project folder:
+
+```sh
+python3 -m http.server 8000
+```
+
+Then open `http://localhost:8000`. Real payment processing requires HTTPS, a deployed Worker, the D1 database, Telegram, and Toncenter configuration.
