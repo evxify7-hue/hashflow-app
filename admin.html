@@ -7,6 +7,7 @@
     <title>HashFlow — панель администратора</title>
     <link rel="stylesheet" href="./styles.css" />
     <script src="./config.js" defer></script>
+    <script src="./catalog-data.js" defer></script>
     <script src="./admin.js" defer></script>
   </head>
   <body>
@@ -46,11 +47,13 @@
             <button class="primary-button" type="submit">Сохранить баланс</button>
           </form>
           <div class="admin-user-list" id="admin-user-list"></div>
+          <button class="secondary-button" id="admin-users-more" type="button" hidden>Загрузить ещё</button>
         </section>
         <section class="admin-section" aria-labelledby="admin-computer-title">
-          <div class="section-heading"><h2 id="admin-computer-title">Добавить компьютер</h2></div>
-          <p class="admin-section-note">Новый компьютер появится в каталоге и будет доступен для аренды после сохранения.</p>
+          <div class="section-heading"><h2 id="admin-computer-title">Каталог компьютеров</h2></div>
+          <p class="admin-section-note">Здесь показаны все компьютеры, доступные для аренды. Выберите компьютер, чтобы изменить характеристики, описание и месячную цену.</p>
           <form class="admin-form admin-computer-form" id="admin-computer-form">
+            <input name="id" type="hidden" />
             <label class="form-field"><span>Название модели</span><input name="model" maxlength="80" required /></label>
             <label class="form-field"><span>Категория</span><select name="filter" required><option value="budget">Бюджетный</option><option value="advanced">Продвинутый</option></select></label>
             <label class="form-field"><span>Цена за месяц (TON)</span><input name="priceTon" type="number" min="0.000000001" max="99999999" step="0.000000001" required /></label>
@@ -62,8 +65,9 @@
             <label class="form-field"><span>Описание (русский)</span><input name="descriptionRu" maxlength="300" required /></label>
             <label class="form-field"><span>Описание (English)</span><input name="descriptionEn" maxlength="300" required /></label>
             <label class="form-field"><span>Опис (українська)</span><input name="descriptionUk" maxlength="300" required /></label>
-            <label class="form-field"><span>Цвет карточки</span><select name="color" required><option value="neon-violet">Фиолетовый</option><option value="neon-cyan">Голубой</option><option value="neon-lime">Зелёный</option><option value="neon-fuchsia">Розовый</option><option value="neon-teal">Бирюзовый</option><option value="neon-orange">Оранжевый</option></select></label>
-            <button class="primary-button" type="submit">Добавить в каталог</button>
+            <label class="form-field"><span>Цвет карточки</span><select name="color" required><option value="neon-violet">Фиолетовый</option><option value="neon-cyan">Голубой</option><option value="neon-blue">Синий</option><option value="neon-lime">Лаймовый</option><option value="neon-fuchsia">Фуксия</option><option value="neon-pink">Розовый</option><option value="neon-teal">Бирюзовый</option><option value="neon-amber">Янтарный</option><option value="neon-mint">Мятный</option><option value="neon-orange">Оранжевый</option></select></label>
+            <button class="primary-button" id="admin-computer-submit" type="submit">Добавить в каталог</button>
+            <button class="secondary-button" id="admin-computer-cancel" type="button" hidden>Отменить редактирование</button>
           </form>
           <div class="admin-computer-list" id="admin-computer-list"></div>
         </section>

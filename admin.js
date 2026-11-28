@@ -23,13 +23,17 @@ const computerNames = {
 
 const list = document.querySelector("#admin-rental-list");
 const userList = document.querySelector("#admin-user-list");
+const usersMoreButton = document.querySelector("#admin-users-more");
 const computerList = document.querySelector("#admin-computer-list");
 const status = document.querySelector("#admin-status");
 const form = document.querySelector("#admin-auth");
 const balanceForm = document.querySelector("#admin-balance-form");
 const computerForm = document.querySelector("#admin-computer-form");
+const computerSubmit = document.querySelector("#admin-computer-submit");
+const computerCancel = document.querySelector("#admin-computer-cancel");
 const secretInput = document.querySelector("#admin-secret");
 let adminSecret = "";
+let userCursor = null;
 
 function adminApiUrl(path) {
   const base = window.APP_CONFIG?.apiBaseUrl?.trim();
@@ -107,7 +111,8 @@ function renderRentals(rentals) {
 }
 
 function renderUsers(users) {
-  userList.replaceChildren();
+  const append = users.length > 0 && userList.childElementCount > 0;
+  if (!append) userList.replaceChildren();
   for (const user of users) {
     const card = document.createElement("article");
     card.className = "admin-user-card";
@@ -117,7 +122,17 @@ function renderUsers(users) {
     name.textContent = [user.first_name, user.last_name].filter(Boolean).join(" ")
       || (user.telegram_username ? `@${user.telegram_username}` : `Telegram ID ${user.telegram_user_id}`);
     const identifier = document.createElement("span");
-    identifier.textContent = `ID ${user.telegram_user_id}${user.telegram_username ? ` · @${user.telegram_username}` : ""}`;
+    identifier.textContent = `ID ${user.telegram_user_id}`;
+    if (user.telegram_username) {
+      const username = document.createElement("a");
+      username.textContent = `@${user.telegram_username}`;
+      if (/^[A-Za-z0-9_]{5,32}$/.test(user.telegram_username)) {
+        username.href = `https://t.me/${user.telegram_username}`;
+        username.target = "_blank";
+        username.rel = "noopener noreferrer";
+      }
+      identifier.append(" · ", username);
+    }
     const balance = document.createElement("span");
     balance.textContent = `Баланс: ${formatNanoTon(user.balance_nano)} TON`;
     details.append(name, identifier, balance);
@@ -133,7 +148,7 @@ function renderUsers(users) {
     card.append(details, select);
     userList.append(card);
   }
-  if (!users.length) {
+  if (!users.length && !userList.childElementCount) {
     const empty = document.createElement("p");
     empty.className = "empty-state";
     empty.textContent = "Пользователи появятся после первого открытия Mini App.";
@@ -141,8 +156,41 @@ function renderUsers(users) {
   }
 }
 
-function renderComputers(computers) {
+function computerForForm(computer) {
+  return {
+    id: computer.id,
+    model: computer.model,
+    filter: computer.filter,
+    priceTon: computer.price_ton ?? computer.price,
+    gpu: computer.gpu,
+    cpu: computer.cpu,
+    ram: computer.ram,
+    storage: computer.storage,
+    power: computer.power,
+    descriptionRu: computer.description?.ru ?? computer.description_ru ?? "",
+    descriptionEn: computer.description?.en ?? computer.description_en ?? "",
+    descriptionUk: computer.description?.uk ?? computer.description_uk ?? "",
+    color: computer.color,
+  };
+}
+
+function renderComputers(custom, overrides) {
   computerList.replaceChildren();
+  const overrideById = new Map(overrides.map((computer) => [computer.id, computer]));
+  const builtIn = (window.HASHFLOW_COMPUTERS || []).map((computer) => {
+    const override = overrideById.get(computer.id);
+    return override
+      ? { ...computer, ...override, description: {
+        ru: override.description_ru,
+        en: override.description_en,
+        uk: override.description_uk,
+      } }
+      : computer;
+  });
+  const computers = [
+    ...builtIn.map((computer) => ({ ...computer, price_ton: computer.price_ton ?? computer.price })),
+    ...custom,
+  ];
   for (const computer of computers) {
     computerNames[computer.id] = computer.model;
     const card = document.createElement("article");
@@ -151,13 +199,28 @@ function renderComputers(computers) {
     title.textContent = `${computer.model} · ${computer.price_ton} TON/месяц`;
     const specs = document.createElement("span");
     specs.textContent = `${computer.gpu} · ${computer.cpu} · ${computer.ram} · ${computer.storage} · ${computer.power}`;
-    card.append(title, specs);
+    const edit = document.createElement("button");
+    edit.className = "secondary-button";
+    edit.type = "button";
+    edit.textContent = "Изменить";
+    edit.addEventListener("click", () => {
+      const fields = computerForForm(computer);
+      for (const [name, value] of Object.entries(fields)) {
+        const input = computerForm.elements.namedItem(name);
+        if (!input) throw new Error(`Поле компьютера ${name} не найдено.`);
+        input.value = value ?? "";
+      }
+      computerSubmit.textContent = "Сохранить изменения";
+      computerCancel.hidden = false;
+      computerForm.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    card.append(title, specs, edit);
     computerList.append(card);
   }
   if (!computers.length) {
     const empty = document.createElement("p");
     empty.className = "empty-state";
-    empty.textContent = "Дополнительных компьютеров пока нет.";
+    empty.textContent = "Каталог пока пуст.";
     computerList.append(empty);
   }
 }
@@ -168,14 +231,36 @@ async function loadAdminData() {
     adminRequest("/api/admin/users"),
     adminRequest("/api/admin/computers"),
   ]);
-  if (!Array.isArray(orders.rentals) || !Array.isArray(users.users) || !Array.isArray(computers.computers)) {
+  if (!Array.isArray(orders.rentals) || !Array.isArray(users.users)
+    || (users.nextCursor !== null && typeof users.nextCursor !== "string")
+    || !Array.isArray(computers.computers)
+    || !Array.isArray(computers.overrides)) {
     throw new Error("Backend вернул некорректные данные панели.");
   }
-  renderRentals(orders.rentals);
+  userList.replaceChildren();
   renderUsers(users.users);
-  renderComputers(computers.computers);
-  status.textContent = `Данные загружены · аренды: ${orders.rentals.length}, пользователи: ${users.users.length}, дополнительных компьютеров: ${computers.computers.length}.`;
+  userCursor = users.nextCursor;
+  usersMoreButton.hidden = !userCursor;
+  renderComputers(computers.computers, computers.overrides);
+  renderRentals(orders.rentals);
+  status.textContent = `Данные загружены · аренды: ${orders.rentals.length}, пользователей показано: ${users.users.length}, компьютеров в каталоге: ${(window.HASHFLOW_COMPUTERS || []).length + computers.computers.length}.`;
 }
+
+usersMoreButton.addEventListener("click", async () => {
+  if (!userCursor) return;
+  usersMoreButton.disabled = true;
+  try {
+    const page = await adminRequest(`/api/admin/users?cursor=${encodeURIComponent(userCursor)}`);
+    if (!Array.isArray(page.users)) throw new Error("Backend вернул некорректный список пользователей.");
+    renderUsers(page.users);
+    userCursor = page.nextCursor;
+    usersMoreButton.hidden = !userCursor;
+  } catch (error) {
+    status.textContent = error instanceof Error ? error.message : "Не удалось загрузить пользователей.";
+  } finally {
+    usersMoreButton.disabled = false;
+  }
+});
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -200,9 +285,12 @@ balanceForm.addEventListener("submit", async (event) => {
     await adminRequest(`/api/admin/users/${encodeURIComponent(userId)}/balance`, "POST", {
       balanceTon: balanceForm.elements.balanceTon.value,
     });
-    const { users } = await adminRequest("/api/admin/users");
+    const { users, nextCursor } = await adminRequest("/api/admin/users");
     if (!Array.isArray(users)) throw new Error("Backend вернул некорректный список пользователей.");
+    userList.replaceChildren();
     renderUsers(users);
+    userCursor = nextCursor;
+    usersMoreButton.hidden = !userCursor;
     status.textContent = "Внутренний баланс пользователя обновлён.";
   } catch (error) {
     status.textContent = error instanceof Error ? error.message : "Не удалось обновить баланс.";
@@ -212,18 +300,31 @@ balanceForm.addEventListener("submit", async (event) => {
 computerForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const data = Object.fromEntries(new FormData(computerForm));
-  status.textContent = "Добавляем компьютер…";
+  status.textContent = data.id ? "Сохраняем изменения компьютера…" : "Добавляем компьютер…";
   try {
     await adminRequest("/api/admin/computers", "POST", data);
-    const { computers } = await adminRequest("/api/admin/computers");
-    if (!Array.isArray(computers)) throw new Error("Backend вернул некорректный каталог.");
-    renderComputers(computers);
-    computerForm.reset();
-    status.textContent = "Компьютер добавлен в каталог. Он доступен в мини-приложении.";
+    const { computers, overrides } = await adminRequest("/api/admin/computers");
+    if (!Array.isArray(computers) || !Array.isArray(overrides)) {
+      throw new Error("Backend вернул некорректный каталог.");
+    }
+    renderComputers(computers, overrides);
+    resetComputerForm();
+    status.textContent = data.id
+      ? "Изменения сохранены. Новая цена действует для следующих заказов."
+      : "Компьютер добавлен в каталог. Он доступен в мини-приложении.";
   } catch (error) {
     status.textContent = error instanceof Error ? error.message : "Не удалось добавить компьютер.";
   }
 });
+
+function resetComputerForm() {
+  computerForm.reset();
+  computerForm.elements.id.value = "";
+  computerSubmit.textContent = "Добавить в каталог";
+  computerCancel.hidden = true;
+}
+
+computerCancel.addEventListener("click", resetComputerForm);
 
 window.addEventListener("pagehide", () => {
   adminSecret = "";

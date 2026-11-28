@@ -32,6 +32,9 @@ const CUSTOM_COMPUTER_COLORS = new Set([
   "neon-fuchsia",
   "neon-pink",
   "neon-teal",
+  "neon-blue",
+  "neon-amber",
+  "neon-mint",
   "neon-orange",
 ]);
 
@@ -344,15 +347,21 @@ async function handleApi(request, env, origin) {
   }
 
   if (request.method === "GET" && path === "/api/computers") {
-    const { results } = await env.DB.prepare(
-      `SELECT id, model, filter, description_ru, description_en, description_uk,
-              gpu, cpu, ram, storage, power, price_ton, color
-         FROM custom_computers
-        WHERE active = 1
-        ORDER BY created_at DESC
-        LIMIT 100`,
-    ).all();
-    return json({ computers: results }, 200, origin);
+    const [{ results: computers }, { results: overrides }] = await Promise.all([
+      env.DB.prepare(
+        `SELECT id, model, filter, description_ru, description_en, description_uk,
+                gpu, cpu, ram, storage, power, price_ton, color
+           FROM custom_computers
+          WHERE active = 1
+          ORDER BY created_at DESC`,
+      ).all(),
+      env.DB.prepare(
+        `SELECT id, model, filter, description_ru, description_en, description_uk,
+                gpu, cpu, ram, storage, power, price_ton, color
+           FROM computer_overrides`,
+      ).all(),
+    ]);
+    return json({ computers, overrides }, 200, origin);
   }
 
   if (path === "/api/admin/orders" && request.method === "GET") {
@@ -370,14 +379,32 @@ async function handleApi(request, env, origin) {
 
   if (path === "/api/admin/users" && request.method === "GET") {
     if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
-    const { results } = await env.DB.prepare(
-      `SELECT telegram_user_id, telegram_username, first_name, last_name,
-              balance_nano, last_seen_at
-         FROM users
-        ORDER BY last_seen_at DESC
-        LIMIT 500`,
-    ).all();
-    return json({ users: results }, 200, origin);
+    const cursor = url.searchParams.get("cursor");
+    const cursorMatch = cursor ? /^(\d{1,12})\.([0-9]{1,20})$/.exec(cursor) : null;
+    if (cursor && !cursorMatch) return json({ error: "Invalid user-list cursor." }, 400, origin);
+    const query = cursorMatch
+      ? `SELECT telegram_user_id, telegram_username, first_name, last_name,
+                balance_nano, last_seen_at
+           FROM users
+          WHERE last_seen_at < ? OR (last_seen_at = ? AND telegram_user_id < ?)
+          ORDER BY last_seen_at DESC, telegram_user_id DESC
+          LIMIT 101`
+      : `SELECT telegram_user_id, telegram_username, first_name, last_name,
+                balance_nano, last_seen_at
+           FROM users
+          ORDER BY last_seen_at DESC, telegram_user_id DESC
+          LIMIT 101`;
+    const statement = env.DB.prepare(query);
+    const { results } = await (cursorMatch
+      ? statement.bind(Number(cursorMatch[1]), Number(cursorMatch[1]), cursorMatch[2])
+      : statement).all();
+    const hasMore = results.length > 100;
+    const page = hasMore ? results.slice(0, 100) : results;
+    const last = page.at(-1);
+    return json({
+      users: page,
+      nextCursor: hasMore && last ? `${last.last_seen_at}.${last.telegram_user_id}` : null,
+    }, 200, origin);
   }
 
   const userBalanceMatch = /^\/api\/admin\/users\/([0-9]{1,20})\/balance$/.exec(path);
@@ -416,14 +443,20 @@ async function handleApi(request, env, origin) {
 
   if (path === "/api/admin/computers" && request.method === "GET") {
     if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
-    const { results } = await env.DB.prepare(
-      `SELECT id, model, filter, gpu, cpu, ram, storage, power, price_ton, created_at
-         FROM custom_computers
-        WHERE active = 1
-        ORDER BY created_at DESC
-        LIMIT 100`,
-    ).all();
-    return json({ computers: results }, 200, origin);
+    const [{ results: computers }, { results: overrides }] = await Promise.all([
+      env.DB.prepare(
+        `SELECT id, model, filter, gpu, cpu, ram, storage, power, price_ton, created_at
+           FROM custom_computers
+          WHERE active = 1
+          ORDER BY created_at DESC`,
+      ).all(),
+      env.DB.prepare(
+        `SELECT id, model, filter, description_ru, description_en, description_uk,
+                gpu, cpu, ram, storage, power, price_ton, color
+           FROM computer_overrides`,
+      ).all(),
+    ]);
+    return json({ computers, overrides }, 200, origin);
   }
 
   if (path === "/api/admin/computers" && request.method === "POST") {
@@ -451,14 +484,54 @@ async function handleApi(request, env, origin) {
       return json({ error: "Complete every computer field and enter a positive TON price with up to 9 decimal places." }, 400, origin);
     }
 
-    const id = `custom-${crypto.randomUUID()}`;
+    const id = typeof body?.id === "string" ? body.id : null;
+    if (id && Object.hasOwn(PRICE_TON, id)) {
+      await env.DB.prepare(
+        `INSERT INTO computer_overrides (
+           id, model, filter, description_ru, description_en, description_uk,
+           gpu, cpu, ram, storage, power, price_ton, color
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           model = excluded.model, filter = excluded.filter,
+           description_ru = excluded.description_ru, description_en = excluded.description_en,
+           description_uk = excluded.description_uk, gpu = excluded.gpu,
+           cpu = excluded.cpu, ram = excluded.ram, storage = excluded.storage,
+           power = excluded.power, price_ton = excluded.price_ton, color = excluded.color`,
+      ).bind(
+        id, fields.model, fields.filter, fields.descriptionRu, fields.descriptionEn,
+        fields.descriptionUk, fields.gpu, fields.cpu, fields.ram, fields.storage,
+        fields.power, String(body.priceTon).trim(), fields.color,
+      ).run();
+      return json({ ok: true, id }, 200, origin);
+    }
+
+    if (id && !/^custom-[0-9a-f-]{36}$/i.test(id)) {
+      return json({ error: "Unknown computer selection." }, 400, origin);
+    }
+    if (id) {
+      const result = await env.DB.prepare(
+        `UPDATE custom_computers
+            SET model = ?, filter = ?, description_ru = ?, description_en = ?,
+                description_uk = ?, gpu = ?, cpu = ?, ram = ?, storage = ?,
+                power = ?, price_ton = ?, color = ?
+          WHERE id = ? AND active = 1`,
+      ).bind(
+        fields.model, fields.filter, fields.descriptionRu, fields.descriptionEn,
+        fields.descriptionUk, fields.gpu, fields.cpu, fields.ram, fields.storage,
+        fields.power, String(body.priceTon).trim(), fields.color, id,
+      ).run();
+      if (!result.meta?.changes) return json({ error: "Computer not found." }, 404, origin);
+      return json({ ok: true, id }, 200, origin);
+    }
+
+    const newId = `custom-${crypto.randomUUID()}`;
     await env.DB.prepare(
       `INSERT INTO custom_computers (
          id, model, filter, description_ru, description_en, description_uk,
          gpu, cpu, ram, storage, power, price_ton, color, created_at
        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).bind(
-      id,
+      newId,
       fields.model,
       fields.filter,
       fields.descriptionRu,
@@ -473,7 +546,7 @@ async function handleApi(request, env, origin) {
       fields.color,
       Math.floor(Date.now() / 1000),
     ).run();
-    return json({ ok: true, id }, 201, origin);
+    return json({ ok: true, id: newId }, 201, origin);
   }
 
   const readyMatch = /^\/api\/admin\/rentals\/([0-9a-f-]{36})\/ready$/i.exec(path);
@@ -496,9 +569,13 @@ async function handleApi(request, env, origin) {
       return json({ error: "Request body must be valid JSON." }, 400, origin);
     }
     const computerId = body?.computerId;
-    let price = typeof computerId === "string" && Object.hasOwn(PRICE_TON, computerId)
-      ? PRICE_TON[computerId]
-      : null;
+    let price = null;
+    if (typeof computerId === "string" && Object.hasOwn(PRICE_TON, computerId)) {
+      const override = await env.DB.prepare(
+        "SELECT price_ton FROM computer_overrides WHERE id = ?",
+      ).bind(computerId).first();
+      price = override?.price_ton || PRICE_TON[computerId];
+    }
     if (!price && typeof computerId === "string") {
       const computer = await env.DB.prepare(
         "SELECT price_ton FROM custom_computers WHERE id = ? AND active = 1",

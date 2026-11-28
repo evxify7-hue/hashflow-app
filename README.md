@@ -18,7 +18,7 @@ The static frontend is hosted at `https://evxify7-hue.github.io/hashflow-app/`. 
 - Once confirmed, the paid rental is recorded for 30 days starting at the transaction time. It appears in the user's dashboard as awaiting manual computer setup.
 - An administrator prepares the computer and marks the rental ready in `admin.html`.
 - On authenticated Mini App visits, the Worker records the Telegram user and displays an internal TON-denominated balance. Admin balance changes are recorded in `balance_events`; this balance is not a wallet transfer and payouts are not connected.
-- Administrators can add computer configurations in `admin.html`. New entries appear in the catalog and their monthly price is checked by the Worker when an order is created.
+- Administrators can view all recorded users (loaded in pages), follow Telegram profile links when a username is available, set internal balances, and edit every built-in or custom computer in `admin.html`. Computer edits persist in D1 and the Worker uses the updated price for new orders.
 
 The app does not connect to physical PCs or GPU infrastructure, provision machine access, or calculate/guarantee profitability. The administrator must fulfill each rental separately. TON transfers are irreversible; test the flow with testnet before enabling mainnet payments.
 
@@ -38,11 +38,12 @@ The backend is in `backend/`. It uses Cloudflare Workers and D1. Cloudflare offe
    npx wrangler d1 execute hashflow-db --remote --file=./schema.sql
    ```
 
-   For the existing production database, apply the admin-tools migration before deploying the updated Worker:
+   For the existing production database, apply both admin migrations before deploying an updated Worker:
 
    ```sh
    cd backend
    npx wrangler d1 execute hashflow-db --remote --file=./migration-admin-tools.sql
+   npx wrangler d1 execute hashflow-db --remote --file=./migration-admin-catalog.sql
    ```
 
 3. Obtain credentials only if setting up a new Cloudflare environment:
@@ -72,13 +73,13 @@ The Worker is configured for TON mainnet (`-239`). To test first, change `TON_NE
 
 Upload the root frontend files to the existing `main` branch in GitHub:
 
-- `index.html`, `app.js`, `styles.css`
+- `index.html`, `app.js`, `catalog-data.js`, `styles.css`
 - `config.js`, `tonconnect-manifest.json`, `icon.svg`
 - `admin.html`, `admin.js`
 
 GitHub Pages should publish from `main` / `/(root)`. The TON Connect manifest must be reachable at `https://evxify7-hue.github.io/hashflow-app/tonconnect-manifest.json`. Open the site from the Telegram bot; direct browser visits do not have valid Telegram authentication data and cannot create orders.
 
-The admin page is `https://evxify7-hue.github.io/hashflow-app/admin.html`. It requires `ADMIN_SECRET`, which is sent to the Worker over HTTPS and kept only in the open page's memory. Do not share that secret. A user must open the Mini App at least once before appearing in the administrator's user list; then an admin can set the internal TON balance. The admin can also add computer configurations with prices and specifications. Payouts remain disabled.
+The admin page is `https://evxify7-hue.github.io/hashflow-app/admin.html`. It requires `ADMIN_SECRET`, which is sent to the Worker over HTTPS and kept only in the open page's memory. Do not share that secret. A user must open the Mini App at least once before appearing in the administrator's user list; then an admin can set the internal TON balance. Users without Telegram usernames are shown by ID without a public profile link. The admin can edit computer prices and specifications; updates affect new orders only. Payouts remain disabled.
 
 ## Local preview
 
