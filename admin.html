@@ -20,19 +20,53 @@
       </header>
       <section class="view active">
         <div class="page-heading">
-          <p class="eyebrow">РУЧНАЯ ПОДГОТОВКА</p>
-          <h1>Оплаченные аренды</h1>
-          <p class="page-subtitle">После того как вы подготовили компьютер, отметьте аренду готовой. Срок 30 дней уже идёт с момента подтверждения платежа.</p>
+          <p class="eyebrow">УПРАВЛЕНИЕ СЕРВИСОМ</p>
+          <h1>Панель администратора</h1>
+          <p class="page-subtitle">Управляйте оплаченными арендами, внутренним TON-балансом пользователей и каталогом компьютеров. Баланс в приложении не является переводом TON; выплаты пока не подключены.</p>
         </div>
         <form class="admin-auth" id="admin-auth">
           <label class="form-field">
             <span>Секрет администратора</span>
             <input id="admin-secret" type="password" autocomplete="current-password" required />
           </label>
-          <button class="primary-button" type="submit">Загрузить ожидающие аренды</button>
+          <button class="primary-button" type="submit">Войти и загрузить данные</button>
         </form>
         <p id="admin-status" class="admin-status" role="status" aria-live="polite"></p>
-        <div class="admin-rental-list" id="admin-rental-list"></div>
+        <section class="admin-section" aria-labelledby="admin-rentals-title">
+          <div class="section-heading"><h2 id="admin-rentals-title">Оплаченные аренды</h2></div>
+          <p class="admin-section-note">После подготовки компьютера отметьте аренду готовой. Срок 30 дней считается с подтверждения оплаты.</p>
+          <div class="admin-rental-list" id="admin-rental-list"></div>
+        </section>
+        <section class="admin-section" aria-labelledby="admin-balance-title">
+          <div class="section-heading"><h2 id="admin-balance-title">Баланс пользователя</h2></div>
+          <p class="admin-section-note">Укажите Telegram ID и новый внутренний баланс в TON. Можно выбрать пользователя из списка ниже; баланс не отправляется в кошелёк.</p>
+          <form class="admin-form" id="admin-balance-form">
+            <label class="form-field"><span>Telegram ID</span><input id="balance-user-id" name="userId" inputmode="numeric" pattern="[0-9]+" required /></label>
+            <label class="form-field"><span>Новый баланс (TON)</span><input name="balanceTon" type="number" min="0" max="99999999" step="0.000000001" required /></label>
+            <button class="primary-button" type="submit">Сохранить баланс</button>
+          </form>
+          <div class="admin-user-list" id="admin-user-list"></div>
+        </section>
+        <section class="admin-section" aria-labelledby="admin-computer-title">
+          <div class="section-heading"><h2 id="admin-computer-title">Добавить компьютер</h2></div>
+          <p class="admin-section-note">Новый компьютер появится в каталоге и будет доступен для аренды после сохранения.</p>
+          <form class="admin-form admin-computer-form" id="admin-computer-form">
+            <label class="form-field"><span>Название модели</span><input name="model" maxlength="80" required /></label>
+            <label class="form-field"><span>Категория</span><select name="filter" required><option value="budget">Бюджетный</option><option value="advanced">Продвинутый</option></select></label>
+            <label class="form-field"><span>Цена за месяц (TON)</span><input name="priceTon" type="number" min="0.000000001" max="99999999" step="0.000000001" required /></label>
+            <label class="form-field"><span>Видеокарта</span><input name="gpu" maxlength="80" required /></label>
+            <label class="form-field"><span>Процессор</span><input name="cpu" maxlength="80" required /></label>
+            <label class="form-field"><span>ОЗУ</span><input name="ram" maxlength="40" placeholder="32 GB DDR5" required /></label>
+            <label class="form-field"><span>Накопитель</span><input name="storage" maxlength="60" placeholder="1 TB NVMe" required /></label>
+            <label class="form-field"><span>Блок питания</span><input name="power" maxlength="40" placeholder="850 W" required /></label>
+            <label class="form-field"><span>Описание (русский)</span><input name="descriptionRu" maxlength="300" required /></label>
+            <label class="form-field"><span>Описание (English)</span><input name="descriptionEn" maxlength="300" required /></label>
+            <label class="form-field"><span>Опис (українська)</span><input name="descriptionUk" maxlength="300" required /></label>
+            <label class="form-field"><span>Цвет карточки</span><select name="color" required><option value="neon-violet">Фиолетовый</option><option value="neon-cyan">Голубой</option><option value="neon-lime">Зелёный</option><option value="neon-fuchsia">Розовый</option><option value="neon-teal">Бирюзовый</option><option value="neon-orange">Оранжевый</option></select></label>
+            <button class="primary-button" type="submit">Добавить в каталог</button>
+          </form>
+          <div class="admin-computer-list" id="admin-computer-list"></div>
+        </section>
       </section>
     </main>
   </body>

@@ -25,6 +25,15 @@ const ORDER_LIFETIME_SECONDS = 20 * 60;
 const ORDER_SETTLEMENT_GRACE_SECONDS = 60 * 60;
 const RENTAL_LIFETIME_SECONDS = 30 * 24 * 60 * 60;
 const encoder = new TextEncoder();
+const CUSTOM_COMPUTER_COLORS = new Set([
+  "neon-violet",
+  "neon-cyan",
+  "neon-lime",
+  "neon-fuchsia",
+  "neon-pink",
+  "neon-teal",
+  "neon-orange",
+]);
 
 function json(data, status = 200, origin = "") {
   return new Response(JSON.stringify(data), {
@@ -163,7 +172,27 @@ async function authenticateTelegram(request, env) {
   return {
     id: String(user.id),
     username: typeof user.username === "string" ? user.username.slice(0, 64) : null,
+    firstName: typeof user.first_name === "string" ? user.first_name.slice(0, 128) : null,
+    lastName: typeof user.last_name === "string" ? user.last_name.slice(0, 128) : null,
   };
+}
+
+function validTonAmount(value, allowZero = false) {
+  if (typeof value !== "string") return false;
+  const amount = value.trim();
+  if (!/^(?:0|[1-9]\d{0,7})(?:\.\d{1,9})?$/.test(amount)) return false;
+  try {
+    const nano = BigInt(toNano(amount));
+    return allowZero ? nano >= 0n : nano > 0n;
+  } catch {
+    return false;
+  }
+}
+
+function boundedText(value, maxLength) {
+  if (typeof value !== "string") return null;
+  const text = value.trim();
+  return text && text.length <= maxLength ? text : null;
 }
 
 function getAdminAuth(request, env) {
@@ -293,6 +322,39 @@ async function handleApi(request, env, origin) {
     return json({ ok: true }, 200, origin);
   }
 
+  if (path === "/api/profile" && request.method === "POST") {
+    const user = await authenticateTelegram(request, env);
+    const now = Math.floor(Date.now() / 1000);
+    await env.DB.prepare(
+      `INSERT INTO users (
+         telegram_user_id, telegram_username, first_name, last_name,
+         balance_nano, created_at, last_seen_at
+       ) VALUES (?, ?, ?, ?, '0', ?, ?)
+       ON CONFLICT(telegram_user_id) DO UPDATE SET
+         telegram_username = excluded.telegram_username,
+         first_name = excluded.first_name,
+         last_name = excluded.last_name,
+         last_seen_at = excluded.last_seen_at`,
+    ).bind(user.id, user.username, user.firstName, user.lastName, now, now).run();
+    const profile = await env.DB.prepare(
+      `SELECT telegram_user_id, telegram_username, first_name, last_name, balance_nano
+         FROM users WHERE telegram_user_id = ?`,
+    ).bind(user.id).first();
+    return json({ profile }, 200, origin);
+  }
+
+  if (request.method === "GET" && path === "/api/computers") {
+    const { results } = await env.DB.prepare(
+      `SELECT id, model, filter, description_ru, description_en, description_uk,
+              gpu, cpu, ram, storage, power, price_ton, color
+         FROM custom_computers
+        WHERE active = 1
+        ORDER BY created_at DESC
+        LIMIT 100`,
+    ).all();
+    return json({ computers: results }, 200, origin);
+  }
+
   if (path === "/api/admin/orders" && request.method === "GET") {
     if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
     const { results } = await env.DB.prepare(
@@ -304,6 +366,114 @@ async function handleApi(request, env, origin) {
         LIMIT 100`,
     ).all();
     return json({ rentals: results }, 200, origin);
+  }
+
+  if (path === "/api/admin/users" && request.method === "GET") {
+    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    const { results } = await env.DB.prepare(
+      `SELECT telegram_user_id, telegram_username, first_name, last_name,
+              balance_nano, last_seen_at
+         FROM users
+        ORDER BY last_seen_at DESC
+        LIMIT 500`,
+    ).all();
+    return json({ users: results }, 200, origin);
+  }
+
+  const userBalanceMatch = /^\/api\/admin\/users\/([0-9]{1,20})\/balance$/.exec(path);
+  if (userBalanceMatch && request.method === "POST") {
+    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      return json({ error: "Request body must be valid JSON." }, 400, origin);
+    }
+    if (!validTonAmount(body?.balanceTon, true)) {
+      return json({ error: "Balance must be a non-negative TON amount with up to 9 decimal places." }, 400, origin);
+    }
+    const balanceNano = toNano(String(body.balanceTon));
+    const user = await env.DB.prepare(
+      "SELECT telegram_user_id FROM users WHERE telegram_user_id = ?",
+    ).bind(userBalanceMatch[1]).first();
+    if (!user) return json({ error: "Telegram user not found. Ask them to open the Mini App first." }, 404, origin);
+    const eventId = crypto.randomUUID();
+    const now = Math.floor(Date.now() / 1000);
+    await env.DB.batch([
+      env.DB.prepare(
+        `INSERT INTO balance_events (
+           id, telegram_user_id, previous_balance_nano, new_balance_nano, created_at
+         )
+         SELECT ?, telegram_user_id, balance_nano, ?, ?
+           FROM users WHERE telegram_user_id = ?`,
+      ).bind(eventId, balanceNano, now, userBalanceMatch[1]),
+      env.DB.prepare(
+        "UPDATE users SET balance_nano = ? WHERE telegram_user_id = ?",
+      ).bind(balanceNano, userBalanceMatch[1]),
+    ]);
+    return json({ ok: true, balanceNano }, 200, origin);
+  }
+
+  if (path === "/api/admin/computers" && request.method === "GET") {
+    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    const { results } = await env.DB.prepare(
+      `SELECT id, model, filter, gpu, cpu, ram, storage, power, price_ton, created_at
+         FROM custom_computers
+        WHERE active = 1
+        ORDER BY created_at DESC
+        LIMIT 100`,
+    ).all();
+    return json({ computers: results }, 200, origin);
+  }
+
+  if (path === "/api/admin/computers" && request.method === "POST") {
+    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      return json({ error: "Request body must be valid JSON." }, 400, origin);
+    }
+    const fields = {
+      model: boundedText(body?.model, 80),
+      filter: body?.filter === "budget" || body?.filter === "advanced" ? body.filter : null,
+      descriptionRu: boundedText(body?.descriptionRu, 300),
+      descriptionEn: boundedText(body?.descriptionEn, 300),
+      descriptionUk: boundedText(body?.descriptionUk, 300),
+      gpu: boundedText(body?.gpu, 80),
+      cpu: boundedText(body?.cpu, 80),
+      ram: boundedText(body?.ram, 40),
+      storage: boundedText(body?.storage, 60),
+      power: boundedText(body?.power, 40),
+      color: CUSTOM_COMPUTER_COLORS.has(body?.color) ? body.color : null,
+    };
+    if (Object.values(fields).some((value) => value === null) || !validTonAmount(body?.priceTon)) {
+      return json({ error: "Complete every computer field and enter a positive TON price with up to 9 decimal places." }, 400, origin);
+    }
+
+    const id = `custom-${crypto.randomUUID()}`;
+    await env.DB.prepare(
+      `INSERT INTO custom_computers (
+         id, model, filter, description_ru, description_en, description_uk,
+         gpu, cpu, ram, storage, power, price_ton, color, created_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).bind(
+      id,
+      fields.model,
+      fields.filter,
+      fields.descriptionRu,
+      fields.descriptionEn,
+      fields.descriptionUk,
+      fields.gpu,
+      fields.cpu,
+      fields.ram,
+      fields.storage,
+      fields.power,
+      String(body.priceTon).trim(),
+      fields.color,
+      Math.floor(Date.now() / 1000),
+    ).run();
+    return json({ ok: true, id }, 201, origin);
   }
 
   const readyMatch = /^\/api\/admin\/rentals\/([0-9a-f-]{36})\/ready$/i.exec(path);
@@ -326,7 +496,15 @@ async function handleApi(request, env, origin) {
       return json({ error: "Request body must be valid JSON." }, 400, origin);
     }
     const computerId = body?.computerId;
-    const price = PRICE_TON[computerId];
+    let price = typeof computerId === "string" && Object.hasOwn(PRICE_TON, computerId)
+      ? PRICE_TON[computerId]
+      : null;
+    if (!price && typeof computerId === "string") {
+      const computer = await env.DB.prepare(
+        "SELECT price_ton FROM custom_computers WHERE id = ? AND active = 1",
+      ).bind(computerId).first();
+      price = computer?.price_ton;
+    }
     if (!price) return json({ error: "Unknown computer selection." }, 400, origin);
     const receiver = normalizeTonAddress(env.TON_RECEIVER);
     if (!receiver || !env.TONCENTER_API_KEY) {

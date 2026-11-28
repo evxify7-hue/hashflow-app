@@ -368,7 +368,8 @@ const translations = {
     previewPanel: "ПАНЕЛЬ УПРАВЛЕНИЯ",
     dashboardNotice: "Откройте мини-приложение через Telegram, чтобы оформить аренду. Компьютер подготавливается администратором вручную; прибыльность не гарантируется.",
     liveDashboardNotice: "Оплата проверяется в сети TON. 30-дневный срок начинается после подтверждения перевода; компьютер подготавливает администратор. Прибыльность не подтверждена.",
-    testBalance: "БАЛАНС НАГРАД", previewAvailable: "Выплаты пока не подключены", withdraw: "Вывести",
+    testBalance: "БАЛАНС НАГРАД", previewAvailable: "Внутренний баланс · выплаты не подключены", withdraw: "Вывести",
+    profileFetchError: "Не удалось загрузить баланс: {error}", catalogFetchError: "Не удалось загрузить дополнительные компьютеры: {error}",
     overview: "ОБЗОР", yourStats: "Ваша статистика", allTime: "за всё время",
     graphicsCards: "Компьютеры", currentlyRented: "Сейчас арендовано", pcsRented: "Арендовано",
     active: "активных", ofFive: "из 5", sampleRental: "Доступно в каталоге",
@@ -435,7 +436,8 @@ const translations = {
     previewPanel: "CONTROL PANEL",
     dashboardNotice: "Open the Mini App through Telegram to place a rental order. An administrator prepares the computer manually; profitability is not guaranteed.",
     liveDashboardNotice: "Payments are checked on TON. The 30-day term starts after confirmation; an administrator prepares the computer manually. Profitability is not verified.",
-    testBalance: "REWARDS BALANCE", previewAvailable: "Payouts are not connected", withdraw: "Withdraw",
+    testBalance: "REWARDS BALANCE", previewAvailable: "Internal balance · payouts are not connected", withdraw: "Withdraw",
+    profileFetchError: "Could not load balance: {error}", catalogFetchError: "Could not load additional computers: {error}",
     overview: "OVERVIEW", yourStats: "Your statistics", allTime: "all time",
     graphicsCards: "Computers", currentlyRented: "Currently rented", pcsRented: "Rented",
     active: "active", ofFive: "of 5", sampleRental: "Available in catalog",
@@ -502,7 +504,8 @@ const translations = {
     previewPanel: "ПАНЕЛЬ КЕРУВАННЯ",
     dashboardNotice: "Відкрийте міні-застосунок через Telegram, щоб оформити оренду. Комп'ютер вручну готує адміністратор; прибутковість не гарантована.",
     liveDashboardNotice: "Оплату перевіряє мережа TON. 30-денний строк починається після підтвердження переказу; комп'ютер вручну готує адміністратор. Прибутковість не підтверджена.",
-    testBalance: "БАЛАНС НАГОРОД", previewAvailable: "Виплати поки не підключені", withdraw: "Вивести",
+    testBalance: "БАЛАНС НАГОРОД", previewAvailable: "Внутрішній баланс · виплати не підключені", withdraw: "Вивести",
+    profileFetchError: "Не вдалося завантажити баланс: {error}", catalogFetchError: "Не вдалося завантажити додаткові комп'ютери: {error}",
     overview: "ОГЛЯД", yourStats: "Ваша статистика", allTime: "за весь час",
     graphicsCards: "Комп'ютери", currentlyRented: "Зараз орендовано", pcsRented: "Орендовано",
     active: "активних", ofFive: "із 5", sampleRental: "Доступно в каталозі",
@@ -574,6 +577,7 @@ let withdrawalStatusKey = "";
 let tonConnectUI = null;
 let checkoutInProgress = false;
 let loadedRentals = [];
+let customComputers = [];
 
 function t(key, replacements = {}) {
   let value = translations[currentLanguage][key] ?? translations.ru[key] ?? key;
@@ -702,6 +706,42 @@ async function refreshRentals() {
   const { rentals } = await apiRequest("/api/rentals");
   if (!Array.isArray(rentals)) throw new Error("Rental list response is invalid.");
   renderRentals(rentals);
+}
+
+function formatNanoTon(value) {
+  if (typeof value !== "string" || !/^\d+$/.test(value)) {
+    throw new Error("Balance response is invalid.");
+  }
+  const nano = BigInt(value);
+  const whole = nano / 1_000_000_000n;
+  const fraction = (nano % 1_000_000_000n).toString().padStart(9, "0").replace(/0+$/, "");
+  return fraction ? `${whole}.${fraction}` : String(whole);
+}
+
+async function refreshProfileBalance() {
+  const { profile } = await apiRequest("/api/profile", { method: "POST" });
+  if (!profile || typeof profile.balance_nano !== "string") {
+    throw new Error("Profile response is invalid.");
+  }
+  document.querySelector("#balance").textContent = formatNanoTon(profile.balance_nano);
+}
+
+async function refreshCustomComputers() {
+  const { computers: available } = await apiRequest("/api/computers");
+  if (!Array.isArray(available)) throw new Error("Computer catalog response is invalid.");
+  const existingIds = new Set(computers.map((computer) => computer.id));
+  customComputers = available
+    .filter((computer) => computer && typeof computer.id === "string" && !existingIds.has(computer.id))
+    .map((computer) => ({
+      ...computer,
+      description: {
+        ru: computer.description_ru,
+        en: computer.description_en,
+        uk: computer.description_uk,
+      },
+      price: computer.price_ton,
+    }));
+  renderServers(activeFilter);
 }
 
 async function waitForPaymentConfirmation(orderId) {
@@ -886,34 +926,50 @@ function navigate(tab) {
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  })[character]);
+}
+
 function renderServers(filter = "all") {
   const list = document.querySelector("#catalog-list");
-  const available = computers.filter((computer) => filter === "all" || computer.filter === filter);
+  const available = [...computers, ...customComputers]
+    .filter((computer) => filter === "all" || computer.filter === filter);
   list.replaceChildren(...available.map((server) => {
+    const color = escapeHtml(server.color);
+    const id = escapeHtml(server.id);
+    const model = escapeHtml(server.model);
+    const description = escapeHtml(server.description[currentLanguage] || server.description.en);
+    const price = escapeHtml(server.price);
     const card = document.createElement("article");
-    card.className = `catalog-card ${server.color}`;
+    card.className = `catalog-card ${color}`;
     card.innerHTML = `
-      <div class="machine-art ${server.color}" aria-hidden="true">
+      <div class="machine-art ${color}" aria-hidden="true">
         <div class="machine"><span class="machine-light"></span><span class="machine-light"></span><span class="machine-light"></span></div>
       </div>
       <div class="catalog-body">
         <span class="catalog-type">${server.filter === "budget" ? t("budgetPcs") : t("advanced")}</span>
-        <h3>${t("gpuPcPrefix")} ${server.model}</h3>
-        <p class="catalog-desc">${server.description[currentLanguage]}</p>
+        <h3>${t("gpuPcPrefix")} ${model}</h3>
+        <p class="catalog-desc">${description}</p>
         <div class="catalog-specs">
-          <span>${t("gpu")}: ${formatSpec(server.gpu)}</span>
-          <span>${t("cpu")}: ${server.cpu}</span>
-          <span>${t("ram")}: ${formatSpec(server.ram)}</span>
-          <span>${t("storage")}: ${formatSpec(server.storage)}</span>
-          <span>${t("power")}: ${formatSpec(server.power)}</span>
+          <span>${t("gpu")}: ${escapeHtml(formatSpec(server.gpu))}</span>
+          <span>${t("cpu")}: ${escapeHtml(server.cpu)}</span>
+          <span>${t("ram")}: ${escapeHtml(formatSpec(server.ram))}</span>
+          <span>${t("storage")}: ${escapeHtml(formatSpec(server.storage))}</span>
+          <span>${t("power")}: ${escapeHtml(formatSpec(server.power))}</span>
         </div>
         <div class="profit-estimate">
           <span>${t("dailyProfit")}</span>
           <strong>${t("profitabilityUnavailable")}</strong>
         </div>
         <div class="catalog-price-row">
-          <span class="catalog-price">${server.price} <small>TON ${t("monthly")}</small></span>
-          <button class="primary-button rent-button" data-action="rent" data-server="${server.id}">${t("rent")}</button>
+          <span class="catalog-price">${price} <small>TON ${t("monthly")}</small></span>
+          <button class="primary-button rent-button" data-action="rent" data-server="${id}">${t("rent")}</button>
         </div>
       </div>`;
     return card;
@@ -1023,6 +1079,12 @@ if (window.Telegram?.WebApp) {
     document.querySelector("#dashboard-notice").textContent = t("liveDashboardNotice");
     const walletDescription = document.querySelector('[data-i18n="walletNotConnected"]');
     if (walletDescription) walletDescription.textContent = t("walletConnectAction");
+    refreshProfileBalance().catch((error) => {
+      showToast(t("profileFetchError", { error: error.message }));
+    });
+    refreshCustomComputers().catch((error) => {
+      showToast(t("catalogFetchError", { error: error.message }));
+    });
     refreshRentals().catch((error) => {
       showToast(t("rentalFetchError", { error: error.message }));
     });
