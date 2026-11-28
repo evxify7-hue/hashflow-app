@@ -34,8 +34,8 @@ const translations = {
     catalogSubtitle: "Выберите конфигурацию под свои задачи и бюджет.",
     filterPcs: "Фильтр компьютеров", budgetPcs: "Бюджетные", advanced: "Продвинутые",
     catalogNotice: "Оплата доступна через TON Connect в Telegram. Аренда длится 30 дней; компьютер подготавливает администратор вручную. Прибыльность не гарантируется.",
-    rent: "Арендовать", dailyProfit: "Прибыльность", profitabilityUnavailable: "Нет данных",
-    monthly: "в месяц", gpu: "Видеокарта", cpu: "Процессор", ram: "ОЗУ", storage: "Накопитель", power: "Блок питания",
+    rent: "Арендовать", dailyProfit: "Оценочная доходность", profitabilityUnavailable: "Нет данных",
+    perDay: "в день", monthly: "в месяц", gpu: "Видеокарта", cpu: "Процессор", ram: "ОЗУ", storage: "Накопитель", power: "Блок питания",
     serverPaymentUnavailable: "Не удалось создать заказ. Попробуйте ещё раз.",
     walletConnectAction: "Подключить TON Connect",
     walletConnected: "TON-кошелёк подключён.",
@@ -103,7 +103,7 @@ const translations = {
     filterPcs: "Filter computers", budgetPcs: "Budget", advanced: "Advanced",
     catalogNotice: "Pay with TON Connect in Telegram. Rentals last 30 days; an administrator prepares the computer manually. Profitability is not guaranteed.",
     rent: "Rent", dailyProfit: "Estimated profitability", profitabilityUnavailable: "No data",
-    monthly: "per month", gpu: "Graphics card", cpu: "Processor", ram: "RAM", storage: "Storage", power: "Power supply",
+    perDay: "per day", monthly: "per month", gpu: "Graphics card", cpu: "Processor", ram: "RAM", storage: "Storage", power: "Power supply",
     serverPaymentUnavailable: "Could not create the order. Please try again.",
     walletConnectAction: "Connect TON Connect",
     walletConnected: "TON wallet connected.",
@@ -171,7 +171,7 @@ const translations = {
     filterPcs: "Фільтр комп'ютерів", budgetPcs: "Бюджетні", advanced: "Просунуті",
     catalogNotice: "Оплата доступна через TON Connect у Telegram. Оренда триває 30 днів; комп'ютер вручну готує адміністратор. Прибутковість не гарантована.",
     rent: "Орендувати", dailyProfit: "Орієнтовна прибутковість", profitabilityUnavailable: "Немає даних",
-    monthly: "на місяць", gpu: "Відеокарта", cpu: "Процесор", ram: "ОЗП", storage: "Накопичувач", power: "Блок живлення",
+    perDay: "на день", monthly: "на місяць", gpu: "Відеокарта", cpu: "Процесор", ram: "ОЗП", storage: "Накопичувач", power: "Блок живлення",
     serverPaymentUnavailable: "Не вдалося створити замовлення. Спробуйте ще раз.",
     walletConnectAction: "Підключити TON Connect",
     walletConnected: "TON-гаманець підключено.",
@@ -603,6 +603,10 @@ function renderServers(filter = "all") {
     const model = escapeHtml(server.model);
     const description = escapeHtml(server.description[currentLanguage] || server.description.en);
     const price = escapeHtml(server.price);
+    const dailyProfitTon = server.daily_profit_ton ?? server.dailyProfitTon ?? "0";
+    const profitability = Number(dailyProfitTon) > 0
+      ? `${escapeHtml(dailyProfitTon)} TON ${t("perDay")}`
+      : t("profitabilityUnavailable");
     const card = document.createElement("article");
     card.className = `catalog-card ${color}`;
     card.innerHTML = `
@@ -622,7 +626,7 @@ function renderServers(filter = "all") {
         </div>
         <div class="profit-estimate">
           <span>${t("dailyProfit")}</span>
-          <strong>${t("profitabilityUnavailable")}</strong>
+          <strong>${profitability}</strong>
         </div>
         <div class="catalog-price-row">
           <span class="catalog-price">${price} <small>TON ${t("monthly")}</small></span>

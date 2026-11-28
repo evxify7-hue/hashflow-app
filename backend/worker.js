@@ -350,14 +350,14 @@ async function handleApi(request, env, origin) {
     const [{ results: computers }, { results: overrides }] = await Promise.all([
       env.DB.prepare(
         `SELECT id, model, filter, description_ru, description_en, description_uk,
-                gpu, cpu, ram, storage, power, price_ton, color
+                gpu, cpu, ram, storage, power, price_ton, daily_profit_ton, color
            FROM custom_computers
           WHERE active = 1
           ORDER BY created_at DESC`,
       ).all(),
       env.DB.prepare(
         `SELECT id, model, filter, description_ru, description_en, description_uk,
-                gpu, cpu, ram, storage, power, price_ton, color
+                gpu, cpu, ram, storage, power, price_ton, daily_profit_ton, color
            FROM computer_overrides`,
       ).all(),
     ]);
@@ -445,14 +445,15 @@ async function handleApi(request, env, origin) {
     if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
     const [{ results: computers }, { results: overrides }] = await Promise.all([
       env.DB.prepare(
-        `SELECT id, model, filter, gpu, cpu, ram, storage, power, price_ton, created_at
+        `SELECT id, model, filter, gpu, cpu, ram, storage, power, price_ton,
+                daily_profit_ton, created_at
            FROM custom_computers
           WHERE active = 1
           ORDER BY created_at DESC`,
       ).all(),
       env.DB.prepare(
         `SELECT id, model, filter, description_ru, description_en, description_uk,
-                gpu, cpu, ram, storage, power, price_ton, color
+                gpu, cpu, ram, storage, power, price_ton, daily_profit_ton, color
            FROM computer_overrides`,
       ).all(),
     ]);
@@ -480,8 +481,10 @@ async function handleApi(request, env, origin) {
       power: boundedText(body?.power, 40),
       color: CUSTOM_COMPUTER_COLORS.has(body?.color) ? body.color : null,
     };
-    if (Object.values(fields).some((value) => value === null) || !validTonAmount(body?.priceTon)) {
-      return json({ error: "Complete every computer field and enter a positive TON price with up to 9 decimal places." }, 400, origin);
+    if (Object.values(fields).some((value) => value === null)
+      || !validTonAmount(body?.priceTon)
+      || !validTonAmount(body?.dailyProfitTon, true)) {
+      return json({ error: "Complete every computer field and enter valid monthly price and daily profitability amounts in TON (up to 9 decimal places)." }, 400, origin);
     }
 
     const id = typeof body?.id === "string" ? body.id : null;
@@ -489,18 +492,19 @@ async function handleApi(request, env, origin) {
       await env.DB.prepare(
         `INSERT INTO computer_overrides (
            id, model, filter, description_ru, description_en, description_uk,
-           gpu, cpu, ram, storage, power, price_ton, color
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           gpu, cpu, ram, storage, power, price_ton, daily_profit_ton, color
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET
            model = excluded.model, filter = excluded.filter,
            description_ru = excluded.description_ru, description_en = excluded.description_en,
            description_uk = excluded.description_uk, gpu = excluded.gpu,
            cpu = excluded.cpu, ram = excluded.ram, storage = excluded.storage,
-           power = excluded.power, price_ton = excluded.price_ton, color = excluded.color`,
+           power = excluded.power, price_ton = excluded.price_ton,
+           daily_profit_ton = excluded.daily_profit_ton, color = excluded.color`,
       ).bind(
         id, fields.model, fields.filter, fields.descriptionRu, fields.descriptionEn,
         fields.descriptionUk, fields.gpu, fields.cpu, fields.ram, fields.storage,
-        fields.power, String(body.priceTon).trim(), fields.color,
+        fields.power, String(body.priceTon).trim(), String(body.dailyProfitTon).trim(), fields.color,
       ).run();
       return json({ ok: true, id }, 200, origin);
     }
@@ -513,12 +517,12 @@ async function handleApi(request, env, origin) {
         `UPDATE custom_computers
             SET model = ?, filter = ?, description_ru = ?, description_en = ?,
                 description_uk = ?, gpu = ?, cpu = ?, ram = ?, storage = ?,
-                power = ?, price_ton = ?, color = ?
+                power = ?, price_ton = ?, daily_profit_ton = ?, color = ?
           WHERE id = ? AND active = 1`,
       ).bind(
         fields.model, fields.filter, fields.descriptionRu, fields.descriptionEn,
         fields.descriptionUk, fields.gpu, fields.cpu, fields.ram, fields.storage,
-        fields.power, String(body.priceTon).trim(), fields.color, id,
+        fields.power, String(body.priceTon).trim(), String(body.dailyProfitTon).trim(), fields.color, id,
       ).run();
       if (!result.meta?.changes) return json({ error: "Computer not found." }, 404, origin);
       return json({ ok: true, id }, 200, origin);
@@ -528,8 +532,8 @@ async function handleApi(request, env, origin) {
     await env.DB.prepare(
       `INSERT INTO custom_computers (
          id, model, filter, description_ru, description_en, description_uk,
-         gpu, cpu, ram, storage, power, price_ton, color, created_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         gpu, cpu, ram, storage, power, price_ton, daily_profit_ton, color, created_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).bind(
       newId,
       fields.model,
@@ -543,6 +547,7 @@ async function handleApi(request, env, origin) {
       fields.storage,
       fields.power,
       String(body.priceTon).trim(),
+      String(body.dailyProfitTon).trim(),
       fields.color,
       Math.floor(Date.now() / 1000),
     ).run();

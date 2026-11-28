@@ -70,6 +70,7 @@ CREATE TABLE IF NOT EXISTS custom_computers (
   storage TEXT NOT NULL,
   power TEXT NOT NULL,
   price_ton TEXT NOT NULL,
+  daily_profit_ton TEXT NOT NULL DEFAULT '0',
   color TEXT NOT NULL,
   active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
   created_at INTEGER NOT NULL
@@ -91,5 +92,6 @@ CREATE TABLE IF NOT EXISTS computer_overrides (
   storage TEXT NOT NULL,
   power TEXT NOT NULL,
   price_ton TEXT NOT NULL,
+  daily_profit_ton TEXT NOT NULL DEFAULT '0',
   color TEXT NOT NULL
 );

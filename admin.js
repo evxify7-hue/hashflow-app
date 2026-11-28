@@ -162,6 +162,7 @@ function computerForForm(computer) {
     model: computer.model,
     filter: computer.filter,
     priceTon: computer.price_ton ?? computer.price,
+    dailyProfitTon: computer.daily_profit_ton ?? computer.dailyProfitTon ?? "0",
     gpu: computer.gpu,
     cpu: computer.cpu,
     ram: computer.ram,
@@ -199,6 +200,11 @@ function renderComputers(custom, overrides) {
     title.textContent = `${computer.model} · ${computer.price_ton} TON/месяц`;
     const specs = document.createElement("span");
     specs.textContent = `${computer.gpu} · ${computer.cpu} · ${computer.ram} · ${computer.storage} · ${computer.power}`;
+    const profitability = document.createElement("span");
+    const dailyProfitTon = computer.daily_profit_ton ?? computer.dailyProfitTon ?? "0";
+    profitability.textContent = Number(dailyProfitTon) > 0
+      ? `Оценочная доходность: ${dailyProfitTon} TON/день`
+      : "Оценочная доходность: не указана";
     const edit = document.createElement("button");
     edit.className = "secondary-button";
     edit.type = "button";
@@ -214,7 +220,7 @@ function renderComputers(custom, overrides) {
       computerCancel.hidden = false;
       computerForm.scrollIntoView({ behavior: "smooth", block: "start" });
     });
-    card.append(title, specs, edit);
+    card.append(title, specs, profitability, edit);
     computerList.append(card);
   }
   if (!computers.length) {

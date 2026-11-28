@@ -51,12 +51,13 @@
         </section>
         <section class="admin-section" aria-labelledby="admin-computer-title">
           <div class="section-heading"><h2 id="admin-computer-title">Каталог компьютеров</h2></div>
-          <p class="admin-section-note">Здесь показаны все компьютеры, доступные для аренды. Выберите компьютер, чтобы изменить характеристики, описание и месячную цену.</p>
+          <p class="admin-section-note">Здесь показаны все компьютеры, доступные для аренды. Выберите компьютер, чтобы изменить характеристики, описание, месячную цену и оценочную доходность за день. Доходность указывается вручную и не гарантирует фактическую прибыль.</p>
           <form class="admin-form admin-computer-form" id="admin-computer-form">
             <input name="id" type="hidden" />
             <label class="form-field"><span>Название модели</span><input name="model" maxlength="80" required /></label>
             <label class="form-field"><span>Категория</span><select name="filter" required><option value="budget">Бюджетный</option><option value="advanced">Продвинутый</option></select></label>
             <label class="form-field"><span>Цена за месяц (TON)</span><input name="priceTon" type="number" min="0.000000001" max="99999999" step="0.000000001" required /></label>
+            <label class="form-field"><span>Оценочная доходность за день (TON)</span><input name="dailyProfitTon" type="number" min="0" max="99999999" step="0.000000001" required /></label>
             <label class="form-field"><span>Видеокарта</span><input name="gpu" maxlength="80" required /></label>
             <label class="form-field"><span>Процессор</span><input name="cpu" maxlength="80" required /></label>
             <label class="form-field"><span>ОЗУ</span><input name="ram" maxlength="40" placeholder="32 GB DDR5" required /></label>
