@@ -184,7 +184,8 @@ h2 { margin: 0; font: 650 18px/1.3 Manrope, sans-serif; letter-spacing: -.35px; 
 
 .profile-card { display: flex; align-items: center; gap: 12px; padding: 15px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .profile-avatar { width: 43px; height: 43px; font-size: 15px; }
-.profile-card > span:nth-child(2) { display: flex; flex: 1; flex-direction: column; gap: 5px; }
+.profile-card > span:nth-child(2) { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 5px; }
+.profile-card strong, .profile-card small { overflow-wrap: anywhere; }
 .profile-card strong { font-size: 12px; }.profile-card small { color: #89969e; font-size: 10px; }
 .verified-badge { width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; background: #23351d; color: var(--green); font-size: 11px; }
 .settings-list { overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }

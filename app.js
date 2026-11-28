@@ -409,9 +409,10 @@ const translations = {
     invited: "Приглашено", people: "человек", bonuses: "Бонусы", activity: "АКТИВНОСТЬ",
     recentInvites: "Последние приглашения", joined2days: "Пока нет приглашений",
     referralDisclaimer: "Реферальные начисления пока не подключены.", telegramAccount: "Аккаунт Telegram",
+    profileTelegramUnavailable: "Откройте приложение через Telegram", telegramId: "ID: {id}",
     inviteFriends: "ПРИГЛАШАЙТЕ ДРУЗЕЙ", referralProgram: "Реферальная программа",
     yourAccount: "ВАШ АККАУНТ", profileSettings: "Профиль и настройки",
-    profileSubtitle: "Управляйте основными параметрами аккаунта.", profileUser: "Тестовый пользователь",
+    profileSubtitle: "Управляйте основными параметрами аккаунта.",
     profileLabel: "Тестовый профиль", preferences: "ПРЕДПОЧТЕНИЯ", settings: "Настройки",
     notifications: "Уведомления", serverAndEarnings: "Статус компьютеров и начисления",
     dailyReport: "Ежедневный отчёт", dailySummary: "Сводка работы за день",
@@ -475,9 +476,10 @@ const translations = {
     invited: "Invited", people: "people", bonuses: "Bonuses", activity: "ACTIVITY",
     recentInvites: "Recent invites", joined2days: "No invites yet",
     referralDisclaimer: "Referral credits are not connected yet.", telegramAccount: "Telegram account",
+    profileTelegramUnavailable: "Open the app through Telegram", telegramId: "ID: {id}",
     inviteFriends: "INVITE FRIENDS", referralProgram: "Referral program",
     yourAccount: "YOUR ACCOUNT", profileSettings: "Profile & settings",
-    profileSubtitle: "Manage your basic account preferences.", profileUser: "Test user",
+    profileSubtitle: "Manage your basic account preferences.",
     profileLabel: "Test profile", preferences: "PREFERENCES", settings: "Settings",
     notifications: "Notifications", serverAndEarnings: "Computer status and earnings",
     dailyReport: "Daily report", dailySummary: "Daily activity summary",
@@ -541,9 +543,10 @@ const translations = {
     invited: "Запрошено", people: "людей", bonuses: "Бонуси", activity: "АКТИВНІСТЬ",
     recentInvites: "Останні запрошення", joined2days: "Поки немає запрошень",
     referralDisclaimer: "Реферальні нарахування поки не підключені.", telegramAccount: "Обліковий запис Telegram",
+    profileTelegramUnavailable: "Відкрийте застосунок через Telegram", telegramId: "ID: {id}",
     inviteFriends: "ЗАПРОШУЙТЕ ДРУЗІВ", referralProgram: "Реферальна програма",
     yourAccount: "ВАШ ОБЛІКОВИЙ ЗАПИС", profileSettings: "Профіль і налаштування",
-    profileSubtitle: "Керуйте основними параметрами облікового запису.", profileUser: "Тестовий користувач",
+    profileSubtitle: "Керуйте основними параметрами облікового запису.",
     profileLabel: "Тестовий профіль", preferences: "НАЛАШТУВАННЯ", settings: "Налаштування",
     notifications: "Сповіщення", serverAndEarnings: "Стан комп'ютерів і нарахування",
     dailyReport: "Щоденний звіт", dailySummary: "Підсумок роботи за день",
@@ -777,6 +780,30 @@ function formatSpec(spec) {
     .replace(/\bW\b/g, "Вт");
 }
 
+function renderTelegramProfile() {
+  const user = window.Telegram?.WebApp?.initDataUnsafe?.user;
+  const nameElement = document.querySelector("#telegram-user-name");
+  const usernameElement = document.querySelector("#telegram-user-username");
+  const avatarElement = document.querySelector("#telegram-user-avatar");
+
+  if (!user || (typeof user.id !== "number" && typeof user.id !== "string")) {
+    nameElement.textContent = t("profileTelegramUnavailable");
+    usernameElement.textContent = t("telegramAccount");
+    avatarElement.textContent = "—";
+    return;
+  }
+
+  const firstName = typeof user.first_name === "string" ? user.first_name.trim() : "";
+  const lastName = typeof user.last_name === "string" ? user.last_name.trim() : "";
+  const username = typeof user.username === "string" ? user.username.trim().replace(/^@/, "") : "";
+  const fullName = [firstName, lastName].filter(Boolean).join(" ");
+  const telegramId = t("telegramId", { id: user.id });
+
+  nameElement.textContent = fullName || (username ? `@${username}` : telegramId);
+  usernameElement.textContent = username ? `@${username}` : telegramId;
+  avatarElement.textContent = Array.from(firstName || username || fullName || "T")[0].toLocaleUpperCase(currentLanguage);
+}
+
 function applyLanguage(language) {
   if (!translations[language]) return;
   currentLanguage = language;
@@ -797,6 +824,7 @@ function applyLanguage(language) {
   });
   renderServers(activeFilter);
   if (loadedRentals.length) renderRentals(loadedRentals);
+  renderTelegramProfile();
   if (activeModal === "withdrawal") {
     document.querySelector("#modal-title").textContent = t("modalWithdrawTitle");
     document.querySelector("#modal-text").textContent = t("modalWithdrawText");
