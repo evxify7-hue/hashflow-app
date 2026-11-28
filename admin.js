@@ -31,6 +31,8 @@ const balanceForm = document.querySelector("#admin-balance-form");
 const computerForm = document.querySelector("#admin-computer-form");
 const computerSubmit = document.querySelector("#admin-computer-submit");
 const computerCancel = document.querySelector("#admin-computer-cancel");
+const termsForm = document.querySelector("#admin-terms-form");
+const termsSubmit = document.querySelector("#admin-terms-submit");
 const secretInput = document.querySelector("#admin-secret");
 let adminSecret = "";
 let userCursor = null;
@@ -231,11 +233,21 @@ function renderComputers(custom, overrides) {
   }
 }
 
+function renderTerms(terms) {
+  for (const language of ["ru", "en", "uk"]) {
+    if (typeof terms[language] !== "string") {
+      throw new Error("Backend вернул некорректный текст соглашения.");
+    }
+    termsForm.elements[language].value = terms[language];
+  }
+}
+
 async function loadAdminData() {
-  const [orders, users, computers] = await Promise.all([
+  const [orders, users, computers, terms] = await Promise.all([
     adminRequest("/api/admin/orders"),
     adminRequest("/api/admin/users"),
     adminRequest("/api/admin/computers"),
+    adminRequest("/api/admin/terms"),
   ]);
   if (!Array.isArray(orders.rentals) || !Array.isArray(users.users)
     || (users.nextCursor !== null && typeof users.nextCursor !== "string")
@@ -248,6 +260,10 @@ async function loadAdminData() {
   userCursor = users.nextCursor;
   usersMoreButton.hidden = !userCursor;
   renderComputers(computers.computers, computers.overrides);
+  if (!terms.terms || !Number.isInteger(terms.version)) {
+    throw new Error("Backend вернул некорректное соглашение.");
+  }
+  renderTerms(terms.terms);
   renderRentals(orders.rentals);
   status.textContent = `Данные загружены · аренды: ${orders.rentals.length}, пользователей показано: ${users.users.length}, компьютеров в каталоге: ${(window.HASHFLOW_COMPUTERS || []).length + computers.computers.length}.`;
 }
@@ -331,6 +347,25 @@ function resetComputerForm() {
 }
 
 computerCancel.addEventListener("click", resetComputerForm);
+
+termsForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  termsSubmit.disabled = true;
+  status.textContent = "Сохраняем соглашение…";
+  try {
+    const terms = Object.fromEntries(new FormData(termsForm));
+    const saved = await adminRequest("/api/admin/terms", "POST", terms);
+    if (!saved.terms || !Number.isInteger(saved.version)) {
+      throw new Error("Backend вернул некорректное соглашение.");
+    }
+    renderTerms(saved.terms);
+    status.textContent = `Соглашение сохранено · версия ${saved.version}. Пользователям потребуется принять новую версию при следующем входе.`;
+  } catch (error) {
+    status.textContent = error instanceof Error ? error.message : "Не удалось сохранить соглашение.";
+  } finally {
+    termsSubmit.disabled = false;
+  }
+});
 
 window.addEventListener("pagehide", () => {
   adminSecret = "";

@@ -208,6 +208,31 @@ function getAdminAuth(request, env) {
   );
 }
 
+async function getLegalTerms(env) {
+  const terms = await env.DB.prepare(
+    `SELECT version, terms_ru, terms_en, terms_uk
+       FROM legal_terms WHERE id = 1`,
+  ).first();
+  if (!terms) throw new Error("User agreement is not configured.");
+  return {
+    version: terms.version,
+    terms: { ru: terms.terms_ru, en: terms.terms_en, uk: terms.terms_uk },
+  };
+}
+
+async function requireCurrentConsent(user, env) {
+  const [terms, consent] = await Promise.all([
+    getLegalTerms(env),
+    env.DB.prepare(
+      `SELECT age_confirmed_at, terms_version
+         FROM user_consents WHERE telegram_user_id = ?`,
+    ).bind(user.id).first(),
+  ]);
+  if (!consent || !consent.age_confirmed_at || consent.terms_version !== terms.version) {
+    throw new Error("Age confirmation and current user agreement acceptance are required.");
+  }
+}
+
 async function findConfirmedPayment(order, env) {
   if (!env.TONCENTER_API_KEY || !env.TON_RECEIVER) {
     throw new Error("TON payment verification is not configured.");
@@ -325,8 +350,91 @@ async function handleApi(request, env, origin) {
     return json({ ok: true }, 200, origin);
   }
 
+  if (request.method === "GET" && path === "/api/terms") {
+    return json(await getLegalTerms(env), 200, origin);
+  }
+
+  if (path === "/api/admin/terms" && request.method === "GET") {
+    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    return json(await getLegalTerms(env), 200, origin);
+  }
+
+  if (path === "/api/admin/terms" && request.method === "POST") {
+    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      return json({ error: "Request body must be valid JSON." }, 400, origin);
+    }
+    const ru = boundedText(body?.ru, 20000);
+    const en = boundedText(body?.en, 20000);
+    const uk = boundedText(body?.uk, 20000);
+    if (!ru || !en || !uk) {
+      return json({ error: "Provide agreement text in Russian, English, and Ukrainian (up to 20,000 characters each)." }, 400, origin);
+    }
+    const current = await getLegalTerms(env);
+    if (current.terms.ru !== ru || current.terms.en !== en || current.terms.uk !== uk) {
+      const result = await env.DB.prepare(
+        `UPDATE legal_terms
+            SET terms_ru = ?, terms_en = ?, terms_uk = ?,
+                version = version + 1, updated_at = ?
+          WHERE id = 1 AND version = ?`,
+      ).bind(ru, en, uk, Math.floor(Date.now() / 1000), current.version).run();
+      if (!result.meta?.changes) {
+        return json({ error: "The agreement changed in another session. Reload it before saving." }, 409, origin);
+      }
+    }
+    return json(await getLegalTerms(env), 200, origin);
+  }
+
+  if (path === "/api/consent" && request.method === "GET") {
+    const user = await authenticateTelegram(request, env);
+    const [current, consent] = await Promise.all([
+      getLegalTerms(env),
+      env.DB.prepare(
+        `SELECT age_confirmed_at, terms_version
+           FROM user_consents WHERE telegram_user_id = ?`,
+      ).bind(user.id).first(),
+    ]);
+    return json({
+      ...current,
+      accepted: Boolean(consent?.age_confirmed_at && consent.terms_version === current.version),
+      ageConfirmed: Boolean(consent?.age_confirmed_at),
+    }, 200, origin);
+  }
+
+  if (path === "/api/consent" && request.method === "POST") {
+    const user = await authenticateTelegram(request, env);
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      return json({ error: "Request body must be valid JSON." }, 400, origin);
+    }
+    const current = await getLegalTerms(env);
+    if (body?.ageConfirmed !== true || body?.termsAccepted !== true) {
+      return json({ error: "Confirm that you are at least 18 and accept the user agreement." }, 400, origin);
+    }
+    if (body?.termsVersion !== current.version) {
+      return json({ error: "The user agreement has changed. Review the current version and try again." }, 409, origin);
+    }
+    const now = Math.floor(Date.now() / 1000);
+    await env.DB.prepare(
+      `INSERT INTO user_consents (
+         telegram_user_id, age_confirmed_at, terms_version, accepted_at
+       ) VALUES (?, ?, ?, ?)
+       ON CONFLICT(telegram_user_id) DO UPDATE SET
+         age_confirmed_at = user_consents.age_confirmed_at,
+         terms_version = excluded.terms_version,
+         accepted_at = excluded.accepted_at`,
+    ).bind(user.id, now, current.version, now).run();
+    return json({ ok: true, accepted: true, version: current.version }, 200, origin);
+  }
+
   if (path === "/api/profile" && request.method === "POST") {
     const user = await authenticateTelegram(request, env);
+    await requireCurrentConsent(user, env);
     const now = Math.floor(Date.now() / 1000);
     await env.DB.prepare(
       `INSERT INTO users (
@@ -567,6 +675,7 @@ async function handleApi(request, env, origin) {
 
   if (path === "/api/orders" && request.method === "POST") {
     const user = await authenticateTelegram(request, env);
+    await requireCurrentConsent(user, env);
     let body;
     try {
       body = await request.json();
@@ -636,11 +745,13 @@ async function handleApi(request, env, origin) {
   const orderMatch = /^\/api\/orders\/([0-9a-f-]{36})$/i.exec(path);
   if (orderMatch && request.method === "GET") {
     const user = await authenticateTelegram(request, env);
+    await requireCurrentConsent(user, env);
     return checkOrder(orderMatch[1], user, env, origin);
   }
 
   if (request.method === "GET" && path === "/api/rentals") {
     const user = await authenticateTelegram(request, env);
+    await requireCurrentConsent(user, env);
     const { results } = await env.DB.prepare(
       `SELECT id, computer_id, start_at, end_at, provisioning_status
          FROM rentals
@@ -664,7 +775,9 @@ export default {
       return await handleApi(request, env, origin);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unexpected server error.";
-      const status = /Telegram|session|user data|authentication/i.test(message) ? 401 : 503;
+      const status = /18|agreement|consent/i.test(message)
+        ? 403
+        : /Telegram|session|user data|authentication/i.test(message) ? 401 : 503;
       return json({ error: message }, status, origin);
     }
   },

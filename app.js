@@ -3,7 +3,7 @@ const computers = window.HASHFLOW_COMPUTERS;
 const translations = {
   ru: {
     language: "Язык", preview: "TON MAINNET", openProfile: "Открыть профиль", gpuPcPrefix: "Компьютер",
-    dashboardEyebrow: "ПАНЕЛЬ УПРАВЛЕНИЯ", welcome: "Добро пожаловать,", miner: "майнер",
+    dashboardEyebrow: "ПАНЕЛЬ УПРАВЛЕНИЯ", welcome: "Добро пожаловать,",
     previewPanel: "ПАНЕЛЬ УПРАВЛЕНИЯ",
     dashboardNotice: "Откройте мини-приложение через Telegram, чтобы оформить аренду.",
     liveDashboardNotice: "Оплата проверяется в сети TON. 30-дневный срок начинается после подтверждения перевода.",
@@ -62,6 +62,16 @@ const translations = {
     mainNavigation: "Основная навигация", home: "Главная", computers: "Компьютеры",
     referrals: "Рефералы", profile: "Профиль", close: "Закрыть", understood: "Понятно",
     modalRentTitle: "Оплата аренды", modalRentText: "Аренда и подтверждение оплаты пока не подключены.",
+    consentTitle: "Добро пожаловать в HashFlow",
+    consentIntro: "Перед продолжением подтвердите возраст и ознакомьтесь с пользовательским соглашением.",
+    consentAge: "Мне исполнилось 18 лет.",
+    consentAccept: "Я принимаю",
+    consentAgreement: "Пользовательское соглашение",
+    consentContinue: "Продолжить",
+    consentSaving: "Сохраняем подтверждение…",
+    consentError: "Не удалось сохранить подтверждение. Попробуйте ещё раз.",
+    consentTermsChanged: "Соглашение обновилось. Перечитайте новую версию и подтвердите её.",
+    userFallback: "пользователь",
     modalWithdrawTitle: "Вывод средств", modalWithdrawText: "Укажите адрес и сумму. Минимальный вывод — 15 TON, не чаще одного раза в неделю. Эта форма не отправляет реальные заявки.",
     modalWalletTitle: "TON-кошелёк", modalWalletText: "Подключение кошелька появится после настройки TonConnect и серверной проверки платежей.",
     modalSupportTitle: "Поддержка", modalSupportText: "Этот прототип работает локально. Контакт поддержки ещё не настроен.",
@@ -71,7 +81,7 @@ const translations = {
   },
   en: {
     language: "Language", preview: "TON MAINNET", openProfile: "Open profile", gpuPcPrefix: "Computer",
-    dashboardEyebrow: "DASHBOARD", welcome: "Welcome,", miner: "miner",
+    dashboardEyebrow: "DASHBOARD", welcome: "Welcome,",
     previewPanel: "CONTROL PANEL",
     dashboardNotice: "Open the Mini App through Telegram to place a rental order.",
     liveDashboardNotice: "Payments are checked on TON. The 30-day term starts after confirmation.",
@@ -136,10 +146,20 @@ const translations = {
     toastLogout: "Sign-out is not configured for this test account",
     toastCopy: "Example link copied", toastCopyFailed: "Could not copy the link. Please copy it manually.",
     documentTitle: "HashFlow — GPU computer rentals",
+    consentTitle: "Welcome to HashFlow",
+    consentIntro: "Before continuing, confirm your age and review the user agreement.",
+    consentAge: "I am at least 18 years old.",
+    consentAccept: "I accept the",
+    consentAgreement: "User Agreement",
+    consentContinue: "Continue",
+    consentSaving: "Saving confirmation…",
+    consentError: "Could not save your confirmation. Please try again.",
+    consentTermsChanged: "The agreement has changed. Review and accept the current version.",
+    userFallback: "user",
   },
   uk: {
     language: "Мова", preview: "TON MAINNET", openProfile: "Відкрити профіль", gpuPcPrefix: "Комп'ютер",
-    dashboardEyebrow: "ПАНЕЛЬ КЕРУВАННЯ", welcome: "Ласкаво просимо,", miner: "майнере",
+    dashboardEyebrow: "ПАНЕЛЬ КЕРУВАННЯ", welcome: "Ласкаво просимо,",
     previewPanel: "ПАНЕЛЬ КЕРУВАННЯ",
     dashboardNotice: "Відкрийте міні-застосунок через Telegram, щоб оформити оренду.",
     liveDashboardNotice: "Оплату перевіряє мережа TON. 30-денний строк починається після підтвердження переказу.",
@@ -204,6 +224,16 @@ const translations = {
     toastLogout: "Вихід із тестового облікового запису не налаштовано",
     toastCopy: "Приклад посилання скопійовано", toastCopyFailed: "Не вдалося скопіювати посилання. Скопіюйте його вручну.",
     documentTitle: "HashFlow — оренда GPU-комп'ютерів",
+    consentTitle: "Ласкаво просимо до HashFlow",
+    consentIntro: "Перш ніж продовжити, підтвердьте вік і ознайомтеся з угодою користувача.",
+    consentAge: "Мені виповнилося 18 років.",
+    consentAccept: "Я приймаю",
+    consentAgreement: "Угоду користувача",
+    consentContinue: "Продовжити",
+    consentSaving: "Зберігаємо підтвердження…",
+    consentError: "Не вдалося зберегти підтвердження. Спробуйте ще раз.",
+    consentTermsChanged: "Угоду оновлено. Перечитайте та прийміть поточну версію.",
+    userFallback: "користувач",
   },
 };
 
@@ -211,6 +241,8 @@ const tabs = ["dashboard", "servers", "referrals", "profile"];
 let toastTimer;
 let currentLanguage = "ru";
 let activeFilter = "all";
+let currentTermsVersion = null;
+let consentInProgress = false;
 let activeModal = null;
 let withdrawalStatusKey = "";
 let tonConnectUI = null;
@@ -482,11 +514,13 @@ function renderTelegramProfile() {
   const nameElement = document.querySelector("#telegram-user-name");
   const usernameElement = document.querySelector("#telegram-user-username");
   const avatarElement = document.querySelector("#telegram-user-avatar");
+  const dashboardName = document.querySelector("#dashboard-user-name");
 
   if (!user || (typeof user.id !== "number" && typeof user.id !== "string")) {
     nameElement.textContent = t("profileTelegramUnavailable");
     usernameElement.textContent = t("telegramAccount");
     avatarElement.textContent = "—";
+    if (dashboardName) dashboardName.textContent = t("userFallback");
     return;
   }
 
@@ -495,15 +529,20 @@ function renderTelegramProfile() {
   const username = typeof user.username === "string" ? user.username.trim().replace(/^@/, "") : "";
   const fullName = [firstName, lastName].filter(Boolean).join(" ");
   const telegramId = t("telegramId", { id: user.id });
-
   nameElement.textContent = fullName || (username ? `@${username}` : telegramId);
   usernameElement.textContent = username ? `@${username}` : telegramId;
   avatarElement.textContent = Array.from(firstName || username || fullName || "T")[0].toLocaleUpperCase(currentLanguage);
+  if (dashboardName) dashboardName.textContent = username ? `@${username}` : firstName || t("userFallback");
 }
 
 function applyLanguage(language) {
   if (!translations[language]) return;
   currentLanguage = language;
+  try {
+    localStorage.setItem("hashflow-language", language);
+  } catch (error) {
+    console.warn("Could not save the selected language.", error);
+  }
   document.documentElement.lang = language;
   document.title = t("documentTitle");
   document.querySelectorAll("[data-i18n]").forEach((element) => {
@@ -516,6 +555,8 @@ function applyLanguage(language) {
     element.title = t(element.dataset.i18nTitle);
   });
   document.querySelector("#language-select").value = language;
+  const agreementLink = document.querySelector("#consent-agreement-link");
+  if (agreementLink) agreementLink.href = `./terms.html?lang=${encodeURIComponent(language)}`;
   document.querySelectorAll(".filter-chip").forEach((chip) => {
     chip.classList.toggle("selected", chip.dataset.filter === activeFilter);
   });
@@ -566,6 +607,99 @@ function closeModal() {
   modal.classList.remove("open");
   modal.setAttribute("aria-hidden", "true");
   activeModal = null;
+}
+
+function openConsentGate(version) {
+  currentTermsVersion = version;
+  const gate = document.querySelector("#consent-gate");
+  const appShell = document.querySelector(".app-shell");
+  gate.hidden = false;
+  appShell.inert = true;
+  appShell.setAttribute("aria-hidden", "true");
+  document.body.classList.add("consent-locked");
+  document.querySelector("#consent-age").checked = false;
+  document.querySelector("#consent-terms").checked = false;
+  document.querySelector("#consent-submit").disabled = true;
+  document.querySelector("#consent-status").textContent = "";
+  document.querySelector("#consent-age").focus();
+}
+
+function closeConsentGate() {
+  document.querySelector("#consent-gate").hidden = true;
+  const appShell = document.querySelector(".app-shell");
+  appShell.inert = false;
+  appShell.removeAttribute("aria-hidden");
+  document.body.classList.remove("consent-locked");
+}
+
+document.querySelector("#consent-age").addEventListener("change", updateConsentButton);
+document.querySelector("#consent-terms").addEventListener("change", updateConsentButton);
+
+function updateConsentButton() {
+  document.querySelector("#consent-submit").disabled = consentInProgress
+    || !document.querySelector("#consent-age").checked
+    || !document.querySelector("#consent-terms").checked
+    || !Number.isInteger(currentTermsVersion);
+}
+
+document.querySelector("#consent-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (consentInProgress || !document.querySelector("#consent-age").checked
+    || !document.querySelector("#consent-terms").checked
+    || !Number.isInteger(currentTermsVersion)) return;
+
+  consentInProgress = true;
+  const submit = document.querySelector("#consent-submit");
+  const status = document.querySelector("#consent-status");
+  submit.disabled = true;
+  submit.textContent = t("consentSaving");
+  status.textContent = "";
+  try {
+    await apiRequest("/api/consent", {
+      method: "POST",
+      body: { ageConfirmed: true, termsAccepted: true, termsVersion: currentTermsVersion },
+    });
+    closeConsentGate();
+    await loadAuthenticatedAppData();
+  } catch (error) {
+    status.textContent = error instanceof Error ? error.message : t("consentError");
+    if (error instanceof Error && error.message.includes("agreement has changed")) {
+      try {
+        const latest = await apiRequest("/api/consent");
+        openConsentGate(latest.version);
+        status.textContent = t("consentTermsChanged");
+      } catch (refreshError) {
+        status.textContent = refreshError instanceof Error ? refreshError.message : t("consentError");
+      }
+    }
+  } finally {
+    consentInProgress = false;
+    submit.textContent = t("consentContinue");
+    updateConsentButton();
+  }
+});
+
+async function loadAuthenticatedAppData() {
+  await Promise.all([
+    refreshProfileBalance().catch((error) => {
+      showToast(t("profileFetchError", { error: error.message }));
+    }),
+    refreshCustomComputers().catch((error) => {
+      showToast(t("catalogFetchError", { error: error.message }));
+    }),
+    refreshRentals().catch((error) => {
+      showToast(t("rentalFetchError", { error: error.message }));
+    }),
+  ]);
+}
+
+async function checkConsentAndContinue() {
+  const consent = await apiRequest("/api/consent");
+  if (consent.accepted) {
+    await loadAuthenticatedAppData();
+    return;
+  }
+  openConsentGate(consent.version);
 }
 
 function navigate(tab) {
@@ -727,10 +861,34 @@ document.querySelector("#modal").addEventListener("click", (event) => {
 });
 
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") closeModal();
+  const gate = document.querySelector("#consent-gate");
+  if (!gate.hidden && event.key === "Tab") {
+    const focusable = [...gate.querySelectorAll('input:not(:disabled), a[href], button:not(:disabled)')];
+    if (focusable.length) {
+      const first = focusable[0];
+      const last = focusable.at(-1);
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+    return;
+  }
+  if (!gate.hidden) return;
+  if (event.key === "Escape" && document.querySelector("#consent-gate").hidden) closeModal();
 });
 
-applyLanguage("ru");
+let initialLanguage = "ru";
+try {
+  const savedLanguage = localStorage.getItem("hashflow-language");
+  if (savedLanguage && translations[savedLanguage]) initialLanguage = savedLanguage;
+} catch (error) {
+  console.warn("Could not read the selected language.", error);
+}
+applyLanguage(initialLanguage);
 
 if (window.Telegram?.WebApp) {
   window.Telegram.WebApp.ready();
@@ -740,14 +898,10 @@ if (window.Telegram?.WebApp) {
     document.querySelector("#dashboard-notice").textContent = t("liveDashboardNotice");
     const walletDescription = document.querySelector('[data-i18n="walletNotConnected"]');
     if (walletDescription) walletDescription.textContent = t("walletConnectAction");
-    refreshProfileBalance().catch((error) => {
-      showToast(t("profileFetchError", { error: error.message }));
-    });
-    refreshCustomComputers().catch((error) => {
-      showToast(t("catalogFetchError", { error: error.message }));
-    });
-    refreshRentals().catch((error) => {
-      showToast(t("rentalFetchError", { error: error.message }));
+    checkConsentAndContinue().catch((error) => {
+      const status = document.querySelector("#consent-status");
+      openConsentGate(null);
+      status.textContent = error.message || t("consentError");
     });
   }
 }

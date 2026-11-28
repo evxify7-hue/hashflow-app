@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>HashFlow — пользовательское соглашение</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <script src="./config.js" defer></script>
+    <script src="./terms.js" defer></script>
+  </head>
+  <body>
+    <main class="terms-page">
+      <a class="brand" href="./index.html" aria-label="HashFlow — главная">
+        <span class="brand-mark" aria-hidden="true">H</span>
+        <span>hash<span class="brand-accent">flow</span></span>
+      </a>
+      <div class="terms-heading">
+        <h1 id="terms-title">Пользовательское соглашение</h1>
+        <label class="language-picker">
+          <span class="sr-only">Язык</span>
+          <select id="terms-language" aria-label="Язык">
+            <option value="ru">Русский</option>
+            <option value="en">English</option>
+            <option value="uk">Українська</option>
+          </select>
+        </label>
+      </div>
+      <p class="admin-status" id="terms-status" role="status" aria-live="polite">Загружаем соглашение…</p>
+      <article class="terms-content" id="terms-content" hidden></article>
+    </main>
+  </body>
+</html>

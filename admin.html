@@ -72,6 +72,16 @@
           </form>
           <div class="admin-computer-list" id="admin-computer-list"></div>
         </section>
+        <section class="admin-section" aria-labelledby="admin-terms-title">
+          <div class="section-heading"><h2 id="admin-terms-title">Пользовательское соглашение</h2></div>
+          <p class="admin-section-note">Текст показывается при первом входе и на отдельной странице соглашения. После сохранения пользователи должны принять новую версию. Проверьте текст и его соответствие законодательству перед публикацией.</p>
+          <form class="admin-form admin-terms-form" id="admin-terms-form">
+            <label class="form-field"><span>Русский</span><textarea name="ru" rows="10" maxlength="20000" required></textarea></label>
+            <label class="form-field"><span>English</span><textarea name="en" rows="10" maxlength="20000" required></textarea></label>
+            <label class="form-field"><span>Українська</span><textarea name="uk" rows="10" maxlength="20000" required></textarea></label>
+            <button class="primary-button" id="admin-terms-submit" type="submit">Сохранить соглашение</button>
+          </form>
+        </section>
       </section>
     </main>
   </body>

@@ -19,6 +19,8 @@ The static frontend is hosted at `https://evxify7-hue.github.io/hashflow-app/`. 
 - An administrator prepares the computer and marks the rental ready in `admin.html`.
 - On authenticated Mini App visits, the Worker records the Telegram user and displays an internal TON-denominated balance. Admin balance changes are recorded in `balance_events`; this balance is not a wallet transfer and payouts are not connected.
 - Administrators can view all recorded users (loaded in pages), follow Telegram profile links when a username is available, set internal balances, and edit every built-in or custom computer in `admin.html`. Computer edits persist in D1 and the Worker uses the updated price for new orders. The admin may enter a manually estimated daily TON profitability for each computer; it is displayed in the public catalog as an estimate and is not guaranteed.
+- On the first authenticated Mini App visit, users must confirm that they are at least 18 and accept the current user agreement. Accepted consent is recorded per Telegram account; editing the agreement increments its version and requires users to accept it again. Administrators can edit Russian, English, and Ukrainian agreement text in the admin panel.
+- The default agreement text is an editable draft, not legal advice. Review and adapt it for the service and applicable jurisdiction before relying on it.
 
 The app does not connect to physical PCs or GPU infrastructure, provision machine access, or calculate/guarantee profitability. Displayed daily profitability is entered manually and is not calculated or verified. The administrator must fulfill each rental separately. TON transfers are irreversible; test the flow with testnet before enabling mainnet payments.
 
@@ -45,6 +47,7 @@ The backend is in `backend/`. It uses Cloudflare Workers and D1. Cloudflare offe
    npx wrangler d1 execute hashflow-db --remote --file=./migration-admin-tools.sql
    npx wrangler d1 execute hashflow-db --remote --file=./migration-admin-catalog.sql
    npx wrangler d1 execute hashflow-db --remote --file=./migration-computer-profitability.sql
+   npx wrangler d1 execute hashflow-db --remote --file=./migration-terms-consent.sql
    ```
 
 3. Obtain credentials only if setting up a new Cloudflare environment:
@@ -76,7 +79,7 @@ Upload the root frontend files to the existing `main` branch in GitHub:
 
 - `index.html`, `app.js`, `catalog-data.js`, `styles.css`
 - `config.js`, `tonconnect-manifest.json`, `icon.svg`
-- `admin.html`, `admin.js`
+- `admin.html`, `admin.js`, `terms.html`, `terms.js`
 
 GitHub Pages should publish from `main` / `/(root)`. The TON Connect manifest must be reachable at `https://evxify7-hue.github.io/hashflow-app/tonconnect-manifest.json`. Open the site from the Telegram bot; direct browser visits do not have valid Telegram authentication data and cannot create orders.
 
