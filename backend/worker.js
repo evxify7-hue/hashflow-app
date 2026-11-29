@@ -177,6 +177,7 @@ async function authenticateTelegram(request, env) {
     username: typeof user.username === "string" ? user.username.slice(0, 64) : null,
     firstName: typeof user.first_name === "string" ? user.first_name.slice(0, 128) : null,
     lastName: typeof user.last_name === "string" ? user.last_name.slice(0, 128) : null,
+    startParam: params.get("start_param")?.slice(0, 512) || null,
   };
 }
 
@@ -436,7 +437,7 @@ async function handleApi(request, env, origin) {
     const user = await authenticateTelegram(request, env);
     await requireCurrentConsent(user, env);
     const now = Math.floor(Date.now() / 1000);
-    await env.DB.prepare(
+    const statements = [env.DB.prepare(
       `INSERT INTO users (
          telegram_user_id, telegram_username, first_name, last_name,
          balance_nano, created_at, last_seen_at
@@ -446,12 +447,117 @@ async function handleApi(request, env, origin) {
          first_name = excluded.first_name,
          last_name = excluded.last_name,
          last_seen_at = excluded.last_seen_at`,
-    ).bind(user.id, user.username, user.firstName, user.lastName, now, now).run();
+    ).bind(user.id, user.username, user.firstName, user.lastName, now, now)];
+    const referralMatch = /^ref_(\d{1,20})$/.exec(user.startParam || "");
+    if (referralMatch && referralMatch[1] !== user.id) {
+      statements.push(env.DB.prepare(
+        `INSERT OR IGNORE INTO referrals (
+           referrer_telegram_user_id, referred_telegram_user_id, created_at
+         )
+         SELECT ?, ?, ?
+          WHERE EXISTS (
+            SELECT 1 FROM users WHERE telegram_user_id = ?
+          )`,
+      ).bind(referralMatch[1], user.id, now, referralMatch[1]));
+    }
+    await env.DB.batch(statements);
     const profile = await env.DB.prepare(
       `SELECT telegram_user_id, telegram_username, first_name, last_name, balance_nano
          FROM users WHERE telegram_user_id = ?`,
     ).bind(user.id).first();
     return json({ profile }, 200, origin);
+  }
+
+  if (path === "/api/referrals" && request.method === "GET") {
+    const user = await authenticateTelegram(request, env);
+    await requireCurrentConsent(user, env);
+    const [{ total }, { results: referrals }] = await Promise.all([
+      env.DB.prepare(
+        "SELECT COUNT(*) AS total FROM referrals WHERE referrer_telegram_user_id = ?",
+      ).bind(user.id).first(),
+      env.DB.prepare(
+        `SELECT referred.telegram_user_id, referred.telegram_username,
+                referred.first_name, referrals.created_at
+           FROM referrals
+           JOIN users AS referred
+             ON referred.telegram_user_id = referrals.referred_telegram_user_id
+          WHERE referrals.referrer_telegram_user_id = ?
+          ORDER BY referrals.created_at DESC
+          LIMIT 20`,
+      ).bind(user.id).all(),
+    ]);
+    return json({
+      referralLink: `https://t.me/${env.BOT_USERNAME || "hashfloww_bot"}?startapp=ref_${user.id}`,
+      total,
+      referrals,
+    }, 200, origin);
+  }
+
+  if (path === "/api/withdrawals" && request.method === "GET") {
+    const user = await authenticateTelegram(request, env);
+    await requireCurrentConsent(user, env);
+    const { results } = await env.DB.prepare(
+      `SELECT id, amount_nano, wallet_address, status, created_at
+         FROM withdrawals
+        WHERE telegram_user_id = ?
+        ORDER BY created_at DESC
+        LIMIT 20`,
+    ).bind(user.id).all();
+    return json({ withdrawals: results }, 200, origin);
+  }
+
+  if (path === "/api/withdrawals" && request.method === "POST") {
+    const user = await authenticateTelegram(request, env);
+    await requireCurrentConsent(user, env);
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      return json({ error: "Request body must be valid JSON." }, 400, origin);
+    }
+    if (!validTonAmount(body?.amountTon)) {
+      return json({ error: "Enter a valid withdrawal amount in TON." }, 400, origin);
+    }
+    const amountNano = toNano(body.amountTon);
+    if (BigInt(amountNano) < 15_000_000_000n) {
+      return json({ error: "The minimum withdrawal is 15 TON." }, 400, origin);
+    }
+    const walletAddress = normalizeTonAddress(body?.address);
+    if (!walletAddress) return json({ error: "Enter a valid TON address." }, 400, origin);
+
+    const now = Math.floor(Date.now() / 1000);
+    const recentRequest = await env.DB.prepare(
+      `SELECT id FROM withdrawals
+        WHERE telegram_user_id = ? AND created_at >= ?
+        LIMIT 1`,
+    ).bind(user.id, now - 7 * 24 * 60 * 60).first();
+    if (recentRequest) {
+      return json({ error: "Only one withdrawal request is allowed every 7 days." }, 429, origin);
+    }
+
+    const id = crypto.randomUUID();
+    try {
+      await env.DB.prepare(
+        `INSERT INTO withdrawals (
+           id, telegram_user_id, amount_nano, wallet_address, status, created_at, updated_at
+         ) VALUES (?, ?, ?, ?, 'pending', ?, ?)`,
+      ).bind(id, user.id, amountNano, walletAddress, now, now).run();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (message.includes("Insufficient withdrawal balance")) {
+        return json({ error: "Insufficient balance for this withdrawal." }, 409, origin);
+      }
+      if (message.includes("Withdrawal limit is one request per week")
+        || message.includes("withdrawals_one_pending_per_user")) {
+        return json({ error: "Only one withdrawal request is allowed every 7 days." }, 429, origin);
+      }
+      throw error;
+    }
+    const withdrawal = await env.DB.prepare(
+      `SELECT id, amount_nano, wallet_address, status, created_at
+         FROM withdrawals WHERE id = ?`,
+    ).bind(id).first();
+    return json({ ok: true, withdrawal }, 201, origin);
   }
 
   if (request.method === "GET" && path === "/api/computers") {
@@ -483,6 +589,49 @@ async function handleApi(request, env, origin) {
         LIMIT 100`,
     ).all();
     return json({ rentals: results }, 200, origin);
+  }
+
+  if (path === "/api/admin/withdrawals" && request.method === "GET") {
+    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    const { results } = await env.DB.prepare(
+      `SELECT withdrawals.id, withdrawals.telegram_user_id, users.telegram_username,
+              users.first_name, users.last_name, withdrawals.amount_nano,
+              withdrawals.wallet_address, withdrawals.status, withdrawals.created_at,
+              withdrawals.updated_at
+         FROM withdrawals
+         JOIN users ON users.telegram_user_id = withdrawals.telegram_user_id
+        ORDER BY CASE withdrawals.status WHEN 'pending' THEN 0
+                                          WHEN 'approved' THEN 1 ELSE 2 END,
+                 withdrawals.created_at DESC
+        LIMIT 100`,
+    ).all();
+    return json({ withdrawals: results }, 200, origin);
+  }
+
+  const withdrawalActionMatch =
+    /^\/api\/admin\/withdrawals\/([0-9a-f-]{36})\/(approve|reject|paid)$/i.exec(path);
+  if (withdrawalActionMatch && request.method === "POST") {
+    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    const [, id, action] = withdrawalActionMatch;
+    const transitions = {
+      approve: ["pending", "approved"],
+      reject: ["pending", "rejected"],
+      paid: ["approved", "paid"],
+    };
+    const [currentStatus, nextStatus] = transitions[action];
+    const result = await env.DB.prepare(
+      `UPDATE withdrawals
+          SET status = ?, updated_at = ?
+        WHERE id = ? AND status = ?`,
+    ).bind(nextStatus, Math.floor(Date.now() / 1000), id, currentStatus).run();
+    if (!result.meta?.changes) {
+      const current = await env.DB.prepare(
+        "SELECT status FROM withdrawals WHERE id = ?",
+      ).bind(id).first();
+      if (!current) return json({ error: "Withdrawal request not found." }, 404, origin);
+      return json({ error: `Withdrawal request is already ${current.status}.` }, 409, origin);
+    }
+    return json({ ok: true, status: nextStatus }, 200, origin);
   }
 
   if (path === "/api/admin/users" && request.method === "GET") {

@@ -84,10 +84,14 @@
               <span class="coin-icon" aria-hidden="true">₮</span>
             </div>
             <div class="balance-bottom">
-              <span class="balance-hint" data-i18n="previewAvailable">Выплаты пока не подключены</span>
+              <span class="balance-hint" data-i18n="previewAvailable">Вывод по заявке после проверки администратора</span>
               <button class="text-button" data-action="withdraw"><span data-i18n="withdraw">Вывести</span> <span aria-hidden="true">→</span></button>
             </div>
           </article>
+          <section class="withdrawal-history" id="withdrawal-history" hidden aria-labelledby="withdrawal-history-title">
+            <div class="section-heading"><h2 id="withdrawal-history-title" data-i18n="withdrawalHistory">Заявки на вывод</h2></div>
+            <div class="withdrawal-history-list" id="withdrawal-history-list"></div>
+          </section>
 
           <div class="section-heading">
             <div>
@@ -170,14 +174,14 @@
               <span class="referral-glyph">↗</span>
             </div>
             <p class="card-label" data-i18n="yourReferralLink">ВАША РЕФЕРАЛЬНАЯ ССЫЛКА</p>
-            <div class="referral-link-row"><code id="referral-link">t.me/HashFlowBot?start=example</code><button class="copy-button" data-action="copy" aria-label="Скопировать ссылку" data-i18n-aria="copyLink">⧉</button></div>
-            <p class="referral-note" data-i18n="referralLinkNote">Ссылка-пример, бот ещё не настроен.</p>
+            <div class="referral-link-row"><code id="referral-link">Откройте Mini App через Telegram</code><button class="copy-button" data-action="copy" aria-label="Скопировать ссылку" data-i18n-aria="copyLink">⧉</button></div>
+            <p class="referral-note" data-i18n="referralLinkNote">Персональная ссылка открывает Mini App и привязывает приглашённого к вашему аккаунту.</p>
           </article>
           <div class="referral-stats">
             <article class="stat-card">
               <span class="stat-icon purple" aria-hidden="true">◎</span>
               <p class="stat-label" data-i18n="invited">Приглашено</p>
-              <strong>0 <small data-i18n="people">человек</small></strong>
+              <strong><span id="referral-count">0</span> <small data-i18n="people">человек</small></strong>
             </article>
             <article class="stat-card">
               <span class="stat-icon green" aria-hidden="true">◎</span>
@@ -188,10 +192,8 @@
           <div class="section-heading section-heading-spaced">
             <div><p class="eyebrow" data-i18n="activity">АКТИВНОСТЬ</p><h2 data-i18n="recentInvites">Последние приглашения</h2></div>
           </div>
-          <div class="invite-list">
-            <div class="invite-row"><span class="invite-avatar">?</span><span><strong>—</strong><small data-i18n="joined2days">Пока нет приглашений</small></span><b>—</b></div>
-          </div>
-          <p class="disclaimer" data-i18n="referralDisclaimer">Реферальные начисления пока не подключены.</p>
+          <div class="invite-list" id="referral-list"></div>
+          <p class="disclaimer" data-i18n="referralDisclaimer">Учёт приглашений работает. Начисление реферальных бонусов пока не подключено.</p>
         </section>
 
         <section class="view" id="profile-view" aria-labelledby="profile-title">
@@ -259,7 +261,7 @@
           </label>
           <label class="form-field">
             <span data-i18n="amountTon">Сумма вывода (TON)</span>
-            <input name="amount" type="number" inputmode="decimal" step="0.01" placeholder="15.00" required />
+            <input name="amount" type="number" inputmode="decimal" min="15" max="99999999" step="0.000000001" placeholder="15.00" required />
           </label>
           <p class="form-hint" data-i18n="withdrawalLimitNote">Ограничение по частоте должно проверяться сервером после подключения выплат.</p>
           <p class="form-status" id="withdrawal-status" role="status" aria-live="polite"></p>

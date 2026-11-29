@@ -22,6 +22,7 @@ const computerNames = {
 };
 
 const list = document.querySelector("#admin-rental-list");
+const withdrawalList = document.querySelector("#admin-withdrawal-list");
 const userList = document.querySelector("#admin-user-list");
 const usersMoreButton = document.querySelector("#admin-users-more");
 const computerList = document.querySelector("#admin-computer-list");
@@ -110,6 +111,84 @@ function renderRentals(rentals) {
     empty.textContent = "Нет аренд, ожидающих подготовки.";
     list.append(empty);
   }
+}
+
+function renderWithdrawals(withdrawals) {
+  withdrawalList.replaceChildren();
+  for (const withdrawal of withdrawals) {
+    const card = document.createElement("article");
+    card.className = "admin-withdrawal-card";
+    const details = document.createElement("div");
+    details.className = "admin-user-details";
+    const name = document.createElement("strong");
+    const displayName = [withdrawal.first_name, withdrawal.last_name].filter(Boolean).join(" ")
+      || (withdrawal.telegram_username
+        ? `@${withdrawal.telegram_username}`
+        : `Telegram ID ${withdrawal.telegram_user_id}`);
+    name.textContent = `${displayName} · ${formatNanoTon(withdrawal.amount_nano)} TON`;
+    const identifier = document.createElement("span");
+    identifier.textContent = `ID ${withdrawal.telegram_user_id} · ${new Date(withdrawal.created_at * 1000).toLocaleString("ru-RU")}`;
+    const address = document.createElement("code");
+    address.textContent = withdrawal.wallet_address;
+    const state = document.createElement("span");
+    const labels = {
+      pending: "Ожидает решения",
+      approved: "Одобрена · ожидает ручной выплаты",
+      rejected: "Отклонена · баланс возвращён",
+      paid: "Выплачена",
+    };
+    state.textContent = `Статус: ${labels[withdrawal.status] || withdrawal.status}`;
+    details.append(name, identifier, address, state);
+    card.append(details);
+
+    const actions = document.createElement("div");
+    actions.className = "admin-withdrawal-actions";
+    const addAction = (action, label, className = "secondary-button") => {
+      const button = document.createElement("button");
+      button.className = className;
+      button.type = "button";
+      button.textContent = label;
+      button.addEventListener("click", async () => {
+        button.disabled = true;
+        try {
+          await adminRequest(
+            `/api/admin/withdrawals/${encodeURIComponent(withdrawal.id)}/${action}`,
+            "POST",
+          );
+          await loadWithdrawals();
+          status.textContent = action === "reject"
+            ? "Заявка отклонена, сумма возвращена на баланс."
+            : action === "approve"
+              ? "Заявка одобрена. После ручной отправки TON отметьте её как выплаченную."
+              : "Заявка отмечена как выплаченная.";
+        } catch (error) {
+          button.disabled = false;
+          status.textContent = error instanceof Error ? error.message : "Не удалось обновить заявку.";
+        }
+      });
+      actions.append(button);
+    };
+    if (withdrawal.status === "pending") {
+      addAction("approve", "Одобрить", "primary-button");
+      addAction("reject", "Отклонить");
+    } else if (withdrawal.status === "approved") {
+      addAction("paid", "Отметить как выплаченную", "primary-button");
+    }
+    if (actions.childElementCount) card.append(actions);
+    withdrawalList.append(card);
+  }
+  if (!withdrawals.length) {
+    const empty = document.createElement("p");
+    empty.className = "empty-state";
+    empty.textContent = "Заявок на вывод пока нет.";
+    withdrawalList.append(empty);
+  }
+}
+
+async function loadWithdrawals() {
+  const { withdrawals } = await adminRequest("/api/admin/withdrawals");
+  if (!Array.isArray(withdrawals)) throw new Error("Backend вернул некорректный список заявок на вывод.");
+  renderWithdrawals(withdrawals);
 }
 
 function renderUsers(users) {
@@ -243,13 +322,15 @@ function renderTerms(terms) {
 }
 
 async function loadAdminData() {
-  const [orders, users, computers, terms] = await Promise.all([
+  const [orders, withdrawals, users, computers, terms] = await Promise.all([
     adminRequest("/api/admin/orders"),
+    adminRequest("/api/admin/withdrawals"),
     adminRequest("/api/admin/users"),
     adminRequest("/api/admin/computers"),
     adminRequest("/api/admin/terms"),
   ]);
-  if (!Array.isArray(orders.rentals) || !Array.isArray(users.users)
+  if (!Array.isArray(orders.rentals) || !Array.isArray(withdrawals.withdrawals)
+    || !Array.isArray(users.users)
     || (users.nextCursor !== null && typeof users.nextCursor !== "string")
     || !Array.isArray(computers.computers)
     || !Array.isArray(computers.overrides)) {
@@ -257,6 +338,7 @@ async function loadAdminData() {
   }
   userList.replaceChildren();
   renderUsers(users.users);
+  renderWithdrawals(withdrawals.withdrawals);
   userCursor = users.nextCursor;
   usersMoreButton.hidden = !userCursor;
   renderComputers(computers.computers, computers.overrides);
@@ -265,7 +347,7 @@ async function loadAdminData() {
   }
   renderTerms(terms.terms);
   renderRentals(orders.rentals);
-  status.textContent = `Данные загружены · аренды: ${orders.rentals.length}, пользователей показано: ${users.users.length}, компьютеров в каталоге: ${(window.HASHFLOW_COMPUTERS || []).length + computers.computers.length}.`;
+  status.textContent = `Данные загружены · аренды: ${orders.rentals.length}, заявок на вывод: ${withdrawals.withdrawals.length}, пользователей показано: ${users.users.length}, компьютеров в каталоге: ${(window.HASHFLOW_COMPUTERS || []).length + computers.computers.length}.`;
 }
 
 usersMoreButton.addEventListener("click", async () => {
@@ -294,6 +376,7 @@ form.addEventListener("submit", async (event) => {
     adminSecret = "";
     status.textContent = error instanceof Error ? error.message : "Не удалось загрузить данные.";
     list.replaceChildren();
+    withdrawalList.replaceChildren();
     userList.replaceChildren();
     computerList.replaceChildren();
   }

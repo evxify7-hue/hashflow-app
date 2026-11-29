@@ -6,6 +6,7 @@ preview_urls = false
 
 [vars]
 APP_ORIGIN = "https://evxify7-hue.github.io"
+BOT_USERNAME = "hashfloww_bot"
 TON_NETWORK = "-239"
 TONCENTER_API_URL = "https://toncenter.com/api/v3"
 

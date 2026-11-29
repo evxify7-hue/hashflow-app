@@ -23,7 +23,7 @@
         <div class="page-heading">
           <p class="eyebrow">УПРАВЛЕНИЕ СЕРВИСОМ</p>
           <h1>Панель администратора</h1>
-          <p class="page-subtitle">Управляйте оплаченными арендами, внутренним TON-балансом пользователей и каталогом компьютеров. Баланс в приложении не является переводом TON; выплаты пока не подключены.</p>
+          <p class="page-subtitle">Управляйте оплаченными арендами, внутренним TON-балансом пользователей, заявками на вывод и каталогом компьютеров. Баланс в приложении не является переводом TON; отправка выплат выполняется вручную после одобрения заявки.</p>
         </div>
         <form class="admin-auth" id="admin-auth">
           <label class="form-field">
@@ -37,6 +37,11 @@
           <div class="section-heading"><h2 id="admin-rentals-title">Оплаченные аренды</h2></div>
           <p class="admin-section-note">После подготовки компьютера отметьте аренду готовой. Срок 30 дней считается с подтверждения оплаты.</p>
           <div class="admin-rental-list" id="admin-rental-list"></div>
+        </section>
+        <section class="admin-section" aria-labelledby="admin-withdrawals-title">
+          <div class="section-heading"><h2 id="admin-withdrawals-title">Заявки на вывод TON</h2></div>
+          <p class="admin-section-note">При одобрении отправьте TON вручную на указанный адрес, затем отметьте заявку как выплаченную. При отказе зарезервированная сумма автоматически вернётся пользователю.</p>
+          <div class="admin-withdrawal-list" id="admin-withdrawal-list"></div>
         </section>
         <section class="admin-section" aria-labelledby="admin-balance-title">
           <div class="section-heading"><h2 id="admin-balance-title">Баланс пользователя</h2></div>

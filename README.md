@@ -9,6 +9,7 @@ The static frontend is hosted at `https://evxify7-hue.github.io/hashflow-app/`. 
 - Mainnet secrets are configured in Cloudflare; their values are never stored in this repository.
 - `config.js` points the frontend to the Worker. Publish the frontend files below to GitHub Pages before accepting orders.
 - Set the bot's Mini App URL in BotFather to `https://evxify7-hue.github.io/hashflow-app/`.
+- The referral link uses the bot's **Main Mini App** deep-link format. Configure that Main Mini App in BotFather to the same URL; Telegram then includes the `startapp` referral code in signed Mini App data.
 
 ## What the payment flow does
 
@@ -17,7 +18,9 @@ The static frontend is hosted at `https://evxify7-hue.github.io/hashflow-app/`. 
 - An order is paid only when the receiving address, exact nanoTON amount, unique order comment, transaction success, and finality match.
 - Once confirmed, the paid rental is recorded for 30 days starting at the transaction time. It appears in the user's dashboard as awaiting manual computer setup.
 - An administrator prepares the computer and marks the rental ready in `admin.html`.
-- On authenticated Mini App visits, the Worker records the Telegram user and displays an internal TON-denominated balance. Admin balance changes are recorded in `balance_events`; this balance is not a wallet transfer and payouts are not connected.
+- On authenticated Mini App visits, the Worker records the Telegram user and displays an internal TON-denominated balance. Admin balance changes and withdrawal reservations/refunds are recorded in `balance_events`; this balance is not an on-chain wallet balance.
+- Every user gets a Telegram Mini App referral link (`https://t.me/hashfloww_bot?startapp=ref_<telegram-id>`). When a new user opens the app through that link and consents, the Worker records the referral once. Referral bonuses are not enabled.
+- Users can submit a TON withdrawal request (minimum 15 TON; one request every 7 days). The requested amount is reserved from the internal balance. An administrator can approve or reject it; rejection refunds the balance. Approval does not send TON automatically: the administrator must transfer it manually and then mark the request as paid.
 - Administrators can view all recorded users (loaded in pages), follow Telegram profile links when a username is available, set internal balances, and edit every built-in or custom computer in `admin.html`. Computer edits persist in D1 and the Worker uses the updated price for new orders. The admin may enter a manually estimated daily TON profitability for each computer; it is displayed in the public catalog as an estimate and is not guaranteed.
 - On the first authenticated Mini App visit, users must confirm that they are at least 18 and accept the current user agreement. Accepted consent is recorded per Telegram account; editing the agreement increments its version and requires users to accept it again. Administrators can edit Russian, English, and Ukrainian agreement text in the admin panel.
 - The default agreement text is an editable draft, not legal advice. Review and adapt it for the service and applicable jurisdiction before relying on it.
@@ -40,7 +43,7 @@ The backend is in `backend/`. It uses Cloudflare Workers and D1. Cloudflare offe
    npx wrangler d1 execute hashflow-db --remote --file=./schema.sql
    ```
 
-   For the existing production database, apply the admin migrations before deploying an updated Worker:
+   For the existing production database, apply the migrations before deploying an updated Worker:
 
    ```sh
    cd backend
@@ -48,6 +51,7 @@ The backend is in `backend/`. It uses Cloudflare Workers and D1. Cloudflare offe
    npx wrangler d1 execute hashflow-db --remote --file=./migration-admin-catalog.sql
    npx wrangler d1 execute hashflow-db --remote --file=./migration-computer-profitability.sql
    npx wrangler d1 execute hashflow-db --remote --file=./migration-terms-consent.sql
+   npx wrangler d1 execute hashflow-db --remote --file=./migration-referrals-withdrawals.sql
    ```
 
 3. Obtain credentials only if setting up a new Cloudflare environment:
@@ -83,7 +87,7 @@ Upload the root frontend files to the existing `main` branch in GitHub:
 
 GitHub Pages should publish from `main` / `/(root)`. The TON Connect manifest must be reachable at `https://evxify7-hue.github.io/hashflow-app/tonconnect-manifest.json`. Open the site from the Telegram bot; direct browser visits do not have valid Telegram authentication data and cannot create orders.
 
-The admin page is `https://evxify7-hue.github.io/hashflow-app/admin.html`. It requires `ADMIN_SECRET`, which is sent to the Worker over HTTPS and kept only in the open page's memory. Do not share that secret. A user must open the Mini App at least once before appearing in the administrator's user list; then an admin can set the internal TON balance. Users without Telegram usernames are shown by ID without a public profile link. The admin can edit computer prices, specifications, and manually entered estimated daily profitability; the catalog labels profitability as an estimate, not guaranteed earnings. Price updates affect new orders only. Payouts remain disabled.
+The admin page is `https://evxify7-hue.github.io/hashflow-app/admin.html`. It requires `ADMIN_SECRET`, which is sent to the Worker over HTTPS and kept only in the open page's memory. Do not share that secret. A user must open the Mini App at least once before appearing in the administrator's user list; then an admin can set the internal TON balance. Users without Telegram usernames are shown by ID without a public profile link. The admin can edit computer prices, specifications, and manually entered estimated daily profitability; the catalog labels profitability as an estimate, not guaranteed earnings. Price updates affect new orders only. Withdrawal requests appear in the admin panel; sending TON remains a manual action.
 
 ## Local preview
 

@@ -7,7 +7,7 @@ const translations = {
     previewPanel: "ПАНЕЛЬ УПРАВЛЕНИЯ",
     dashboardNotice: "Откройте мини-приложение через Telegram, чтобы оформить аренду.",
     liveDashboardNotice: "Оплата проверяется в сети TON. 30-дневный срок начинается после подтверждения перевода.",
-    testBalance: "БАЛАНС НАГРАД", previewAvailable: "Внутренний баланс · выплаты не подключены", withdraw: "Вывести",
+    testBalance: "БАЛАНС НАГРАД", previewAvailable: "Вывод по заявке после проверки администратора", withdraw: "Вывести",
     profileFetchError: "Не удалось загрузить баланс: {error}", catalogFetchError: "Не удалось загрузить дополнительные компьютеры: {error}",
     overview: "ОБЗОР", yourStats: "Ваша статистика", allTime: "за всё время",
     graphicsCards: "Компьютеры", currentlyRented: "Сейчас арендовано", pcsRented: "Арендовано",
@@ -27,6 +27,8 @@ const translations = {
     paymentExpired: "Время заказа истекло. Создайте новый заказ и проверьте сумму перед подтверждением.",
     paymentStillPending: "Оплата пока не подтверждена. Не отправляйте перевод повторно; обновите экран чуть позже.",
     rentalFetchError: "Не удалось загрузить аренды: {error}",
+    referralFetchError: "Не удалось загрузить приглашения: {error}",
+    withdrawalFetchError: "Не удалось загрузить заявки на вывод: {error}",
     earned: "Прибыль", testData: "Нет данных", uptime: "Аптайм", last30Days: "За последние 30 дней",
     monitoring: "МОНИТОРИНГ", yourPcs: "Мои компьютеры", allPcs: "Все компьютеры",
     rentPc: "Выбрать компьютер", noServers: "У вас пока нет арендованных компьютеров.",
@@ -40,15 +42,25 @@ const translations = {
     walletConnectAction: "Подключить TON Connect",
     walletConnected: "TON-кошелёк подключён.",
     walletAddress: "TON-адрес получателя", amountTon: "Сумма вывода (TON)",
-    withdrawalLimitNote: "Вывод доступен не чаще одного раза в неделю; обработка выплат не подключена.",
+    withdrawalLimitNote: "Минимум 15 TON · не чаще раза в 7 дней. После отправки заявки сумма резервируется до решения администратора.",
     submitWithdrawal: "Отправить заявку", withdrawalAddressError: "Введите корректный TON-адрес.",
     withdrawalMinimumError: "Минимальная сумма вывода — 15 TON.",
-    withdrawalNotSent: "Сервис выплат не подключён. Заявка не отправлена.",
-    referralSubtitle: "Делитесь ссылкой и следите за приглашениями.", yourReferralLink: "ВАША РЕФЕРАЛЬНАЯ ССЫЛКА",
-    copyLink: "Скопировать ссылку", referralLinkNote: "Пример ссылки. Бот ещё не настроен, приглашения пока не работают.",
+    withdrawalBalanceError: "На балансе недостаточно TON для этой заявки.",
+    withdrawalFrequencyError: "Новую заявку можно подать через 7 дней после предыдущей.",
+    withdrawalRequestError: "Не удалось отправить заявку. Попробуйте ещё раз.",
+    withdrawalSubmitted: "Заявка отправлена администратору. Сумма временно зарезервирована.",
+    withdrawalHistory: "Заявки на вывод",
+    withdrawalStatusPending: "Ожидает решения администратора",
+    withdrawalStatusApproved: "Одобрена · ожидает ручной выплаты",
+    withdrawalStatusRejected: "Отклонена · сумма возвращена на баланс",
+    withdrawalStatusPaid: "Выплачена",
+    referralSubtitle: "Делитесь персональной ссылкой и следите за приглашениями.", yourReferralLink: "ВАША РЕФЕРАЛЬНАЯ ССЫЛКА",
+    copyLink: "Скопировать ссылку", referralLinkNote: "Ссылка открывает Mini App и привязывает приглашённого к вашему аккаунту.",
+    referralLinkUnavailable: "Персональная ссылка появится после входа через Telegram.",
     invited: "Приглашено", people: "человек", bonuses: "Бонусы", activity: "АКТИВНОСТЬ",
     recentInvites: "Последние приглашения", joined2days: "Пока нет приглашений",
-    referralDisclaimer: "Реферальные начисления пока не подключены.", telegramAccount: "Аккаунт Telegram",
+    referralJoined: "Присоединился {date}",
+    referralDisclaimer: "Учёт приглашений работает. Начисление реферальных бонусов пока не подключено.", telegramAccount: "Аккаунт Telegram",
     profileTelegramUnavailable: "Откройте мини-приложение кнопкой меню бота", telegramId: "ID: {id}",
     inviteFriends: "ПРИГЛАШАЙТЕ ДРУЗЕЙ", referralProgram: "Реферальная программа",
     yourAccount: "ВАШ АККАУНТ", profileSettings: "Профиль и настройки",
@@ -72,11 +84,11 @@ const translations = {
     consentError: "Не удалось сохранить подтверждение. Попробуйте ещё раз.",
     consentTermsChanged: "Соглашение обновилось. Перечитайте новую версию и подтвердите её.",
     userFallback: "пользователь",
-    modalWithdrawTitle: "Вывод средств", modalWithdrawText: "Укажите адрес и сумму. Минимальный вывод — 15 TON, не чаще одного раза в неделю. Эта форма не отправляет реальные заявки.",
+    modalWithdrawTitle: "Заявка на вывод TON", modalWithdrawText: "После отправки заявка попадёт администратору. Сумма будет зарезервирована; после одобрения TON отправляется вручную.",
     modalWalletTitle: "TON-кошелёк", modalWalletText: "Подключение кошелька появится после настройки TonConnect и серверной проверки платежей.",
     modalSupportTitle: "Поддержка", modalSupportText: "Этот прототип работает локально. Контакт поддержки ещё не настроен.",
     toastLogout: "Выход из тестового аккаунта не настроен",
-    toastCopy: "Пример ссылки скопирован", toastCopyFailed: "Не удалось скопировать ссылку. Скопируйте её вручную.",
+    toastCopy: "Реферальная ссылка скопирована", toastCopyFailed: "Не удалось скопировать ссылку. Скопируйте её вручную.",
     documentTitle: "HashFlow — аренда GPU-компьютеров",
   },
   en: {
@@ -85,7 +97,7 @@ const translations = {
     previewPanel: "CONTROL PANEL",
     dashboardNotice: "Open the Mini App through Telegram to place a rental order.",
     liveDashboardNotice: "Payments are checked on TON. The 30-day term starts after confirmation.",
-    testBalance: "REWARDS BALANCE", previewAvailable: "Internal balance · payouts are not connected", withdraw: "Withdraw",
+    testBalance: "REWARDS BALANCE", previewAvailable: "Withdraw by request after admin review", withdraw: "Withdraw",
     profileFetchError: "Could not load balance: {error}", catalogFetchError: "Could not load additional computers: {error}",
     overview: "OVERVIEW", yourStats: "Your statistics", allTime: "all time",
     graphicsCards: "Computers", currentlyRented: "Currently rented", pcsRented: "Rented",
@@ -105,6 +117,8 @@ const translations = {
     paymentExpired: "The order expired. Create a new order and verify the amount before confirming.",
     paymentStillPending: "Payment is not confirmed yet. Do not send it again; refresh this screen shortly.",
     rentalFetchError: "Could not load rentals: {error}",
+    referralFetchError: "Could not load invites: {error}",
+    withdrawalFetchError: "Could not load withdrawal requests: {error}",
     earned: "Profit", testData: "No data", uptime: "Uptime", last30Days: "Last 30 days",
     monitoring: "MONITORING", yourPcs: "My computers", allPcs: "All computers",
     rentPc: "Choose a computer", noServers: "You do not have any rented computers yet.",
@@ -118,15 +132,25 @@ const translations = {
     walletConnectAction: "Connect TON Connect",
     walletConnected: "TON wallet connected.",
     walletAddress: "Recipient TON address", amountTon: "Withdrawal amount (TON)",
-    withdrawalLimitNote: "Withdrawals are limited to once per week; payout processing is not connected.",
+    withdrawalLimitNote: "Minimum 15 TON · one request per 7 days. The amount is reserved until the administrator decides.",
     submitWithdrawal: "Submit request", withdrawalAddressError: "Enter a valid TON address.",
     withdrawalMinimumError: "The minimum withdrawal is 15 TON.",
-    withdrawalNotSent: "Payout processing is not connected. No request was sent.",
-    referralSubtitle: "Share your link and keep track of your invites.", yourReferralLink: "YOUR REFERRAL LINK",
-    copyLink: "Copy link", referralLinkNote: "Example link. The bot is not configured yet, so invites do not work.",
+    withdrawalBalanceError: "There is not enough TON in your balance for this request.",
+    withdrawalFrequencyError: "You can submit another request 7 days after the previous one.",
+    withdrawalRequestError: "Could not submit the request. Please try again.",
+    withdrawalSubmitted: "Request sent to the administrator. The amount is temporarily reserved.",
+    withdrawalHistory: "Withdrawal requests",
+    withdrawalStatusPending: "Awaiting administrator review",
+    withdrawalStatusApproved: "Approved · awaiting manual payout",
+    withdrawalStatusRejected: "Rejected · amount returned to balance",
+    withdrawalStatusPaid: "Paid",
+    referralSubtitle: "Share your personal link and keep track of invites.", yourReferralLink: "YOUR REFERRAL LINK",
+    copyLink: "Copy link", referralLinkNote: "The link opens the Mini App and attributes the new user to your account.",
+    referralLinkUnavailable: "Your personal link is available after opening the app through Telegram.",
     invited: "Invited", people: "people", bonuses: "Bonuses", activity: "ACTIVITY",
     recentInvites: "Recent invites", joined2days: "No invites yet",
-    referralDisclaimer: "Referral credits are not connected yet.", telegramAccount: "Telegram account",
+    referralJoined: "Joined {date}",
+    referralDisclaimer: "Invite tracking is active. Referral bonuses are not enabled yet.", telegramAccount: "Telegram account",
     profileTelegramUnavailable: "Open the Mini App using the bot's menu button", telegramId: "ID: {id}",
     inviteFriends: "INVITE FRIENDS", referralProgram: "Referral program",
     yourAccount: "YOUR ACCOUNT", profileSettings: "Profile & settings",
@@ -140,11 +164,11 @@ const translations = {
     mainNavigation: "Main navigation", home: "Home", computers: "Computers",
     referrals: "Referrals", profile: "Profile", close: "Close", understood: "Got it",
     modalRentTitle: "Rental payment", modalRentText: "Rentals and payment confirmation are not connected yet.",
-    modalWithdrawTitle: "Withdraw funds", modalWithdrawText: "Enter an address and amount. The minimum is 15 TON, with no more than one withdrawal per week. This form does not submit real requests.",
+    modalWithdrawTitle: "TON withdrawal request", modalWithdrawText: "Your request will be sent to the administrator. The amount is reserved; after approval, TON is sent manually.",
     modalWalletTitle: "TON wallet", modalWalletText: "Wallet connection will be available after TonConnect setup and server-side payment verification.",
     modalSupportTitle: "Support", modalSupportText: "This prototype runs locally. Support contact details have not been set up.",
     toastLogout: "Sign-out is not configured for this test account",
-    toastCopy: "Example link copied", toastCopyFailed: "Could not copy the link. Please copy it manually.",
+    toastCopy: "Referral link copied", toastCopyFailed: "Could not copy the link. Please copy it manually.",
     documentTitle: "HashFlow — GPU computer rentals",
     consentTitle: "Welcome to HashFlow",
     consentIntro: "Before continuing, confirm your age and review the user agreement.",
@@ -163,7 +187,7 @@ const translations = {
     previewPanel: "ПАНЕЛЬ КЕРУВАННЯ",
     dashboardNotice: "Відкрийте міні-застосунок через Telegram, щоб оформити оренду.",
     liveDashboardNotice: "Оплату перевіряє мережа TON. 30-денний строк починається після підтвердження переказу.",
-    testBalance: "БАЛАНС НАГОРОД", previewAvailable: "Внутрішній баланс · виплати не підключені", withdraw: "Вивести",
+    testBalance: "БАЛАНС НАГОРОД", previewAvailable: "Виведення за заявкою після перевірки адміністратора", withdraw: "Вивести",
     profileFetchError: "Не вдалося завантажити баланс: {error}", catalogFetchError: "Не вдалося завантажити додаткові комп'ютери: {error}",
     overview: "ОГЛЯД", yourStats: "Ваша статистика", allTime: "за весь час",
     graphicsCards: "Комп'ютери", currentlyRented: "Зараз орендовано", pcsRented: "Орендовано",
@@ -183,6 +207,8 @@ const translations = {
     paymentExpired: "Час замовлення минув. Створіть нове замовлення та перевірте суму перед підтвердженням.",
     paymentStillPending: "Оплату ще не підтверджено. Не надсилайте переказ повторно; оновіть екран трохи згодом.",
     rentalFetchError: "Не вдалося завантажити оренди: {error}",
+    referralFetchError: "Не вдалося завантажити запрошення: {error}",
+    withdrawalFetchError: "Не вдалося завантажити заявки на виведення: {error}",
     earned: "Прибуток", testData: "Немає даних", uptime: "Аптайм", last30Days: "За останні 30 днів",
     monitoring: "МОНІТОРИНГ", yourPcs: "Мої комп'ютери", allPcs: "Усі комп'ютери",
     rentPc: "Обрати комп'ютер", noServers: "У вас поки немає орендованих комп'ютерів.",
@@ -196,15 +222,25 @@ const translations = {
     walletConnectAction: "Підключити TON Connect",
     walletConnected: "TON-гаманець підключено.",
     walletAddress: "TON-адреса отримувача", amountTon: "Сума виведення (TON)",
-    withdrawalLimitNote: "Виведення доступне не частіше одного разу на тиждень; обробку виплат не підключено.",
+    withdrawalLimitNote: "Мінімум 15 TON · не частіше одного разу на 7 днів. Суму буде зарезервовано до рішення адміністратора.",
     submitWithdrawal: "Надіслати заявку", withdrawalAddressError: "Введіть коректну TON-адресу.",
     withdrawalMinimumError: "Мінімальна сума виведення — 15 TON.",
-    withdrawalNotSent: "Сервіс виплат не підключений. Заявку не надіслано.",
-    referralSubtitle: "Діліться посиланням і стежте за запрошеннями.", yourReferralLink: "ВАШЕ РЕФЕРАЛЬНЕ ПОСИЛАННЯ",
-    copyLink: "Скопіювати посилання", referralLinkNote: "Приклад посилання. Бота ще не налаштовано, запрошення поки не працюють.",
+    withdrawalBalanceError: "На балансі недостатньо TON для цієї заявки.",
+    withdrawalFrequencyError: "Нову заявку можна подати через 7 днів після попередньої.",
+    withdrawalRequestError: "Не вдалося надіслати заявку. Спробуйте ще раз.",
+    withdrawalSubmitted: "Заявку надіслано адміністратору. Суму тимчасово зарезервовано.",
+    withdrawalHistory: "Заявки на виведення",
+    withdrawalStatusPending: "Очікує рішення адміністратора",
+    withdrawalStatusApproved: "Схвалена · очікує ручної виплати",
+    withdrawalStatusRejected: "Відхилена · суму повернуто на баланс",
+    withdrawalStatusPaid: "Виплачена",
+    referralSubtitle: "Діліться персональним посиланням і стежте за запрошеннями.", yourReferralLink: "ВАШЕ РЕФЕРАЛЬНЕ ПОСИЛАННЯ",
+    copyLink: "Скопіювати посилання", referralLinkNote: "Посилання відкриває Mini App і прив'язує запрошеного до вашого облікового запису.",
+    referralLinkUnavailable: "Персональне посилання з'явиться після входу через Telegram.",
     invited: "Запрошено", people: "людей", bonuses: "Бонуси", activity: "АКТИВНІСТЬ",
     recentInvites: "Останні запрошення", joined2days: "Поки немає запрошень",
-    referralDisclaimer: "Реферальні нарахування поки не підключені.", telegramAccount: "Обліковий запис Telegram",
+    referralJoined: "Приєднався {date}",
+    referralDisclaimer: "Облік запрошень працює. Нарахування реферальних бонусів поки не підключено.", telegramAccount: "Обліковий запис Telegram",
     profileTelegramUnavailable: "Відкрийте міні-застосунок кнопкою меню бота", telegramId: "ID: {id}",
     inviteFriends: "ЗАПРОШУЙТЕ ДРУЗІВ", referralProgram: "Реферальна програма",
     yourAccount: "ВАШ ОБЛІКОВИЙ ЗАПИС", profileSettings: "Профіль і налаштування",
@@ -218,11 +254,11 @@ const translations = {
     mainNavigation: "Основна навігація", home: "Головна", computers: "Комп'ютери",
     referrals: "Реферали", profile: "Профіль", close: "Закрити", understood: "Зрозуміло",
     modalRentTitle: "Оплата оренди", modalRentText: "Оренду та підтвердження оплати ще не підключено.",
-    modalWithdrawTitle: "Виведення коштів", modalWithdrawText: "Вкажіть адресу та суму. Мінімум — 15 TON, не частіше одного разу на тиждень. Ця форма не надсилає реальні заявки.",
+    modalWithdrawTitle: "Заявка на виведення TON", modalWithdrawText: "Після надсилання заявку отримає адміністратор. Суму буде зарезервовано; після схвалення TON надішлють вручну.",
     modalWalletTitle: "TON-гаманець", modalWalletText: "Підключення гаманця з'явиться після налаштування TonConnect і серверної перевірки платежів.",
     modalSupportTitle: "Підтримка", modalSupportText: "Цей прототип працює локально. Контакт підтримки ще не налаштовано.",
     toastLogout: "Вихід із тестового облікового запису не налаштовано",
-    toastCopy: "Приклад посилання скопійовано", toastCopyFailed: "Не вдалося скопіювати посилання. Скопіюйте його вручну.",
+    toastCopy: "Реферальне посилання скопійовано", toastCopyFailed: "Не вдалося скопіювати посилання. Скопіюйте його вручну.",
     documentTitle: "HashFlow — оренда GPU-комп'ютерів",
     consentTitle: "Ласкаво просимо до HashFlow",
     consentIntro: "Перш ніж продовжити, підтвердьте вік і ознайомтеся з угодою користувача.",
@@ -245,9 +281,12 @@ let currentTermsVersion = null;
 let consentInProgress = false;
 let activeModal = null;
 let withdrawalStatusKey = "";
+let withdrawalInProgress = false;
 let tonConnectUI = null;
 let checkoutInProgress = false;
 let loadedRentals = [];
+let loadedReferralData = null;
+let loadedWithdrawals = [];
 let customComputers = [];
 
 function t(key, replacements = {}) {
@@ -395,6 +434,83 @@ async function refreshProfileBalance() {
     throw new Error("Profile response is invalid.");
   }
   document.querySelector("#balance").textContent = formatNanoTon(profile.balance_nano);
+}
+
+function renderReferrals(data) {
+  document.querySelector("#referral-link").textContent = data.referralLink;
+  document.querySelector("#referral-count").textContent = String(data.total);
+  const list = document.querySelector("#referral-list");
+  list.replaceChildren();
+  for (const referral of data.referrals) {
+    const row = document.createElement("div");
+    row.className = "invite-row";
+    const avatar = document.createElement("span");
+    avatar.className = "invite-avatar";
+    avatar.textContent = (referral.first_name || referral.telegram_username || "?").slice(0, 1).toUpperCase();
+    const details = document.createElement("span");
+    const name = document.createElement("strong");
+    name.textContent = referral.first_name
+      || (referral.telegram_username ? `@${referral.telegram_username}` : `ID ${referral.telegram_user_id}`);
+    const joined = document.createElement("small");
+    joined.textContent = t("referralJoined", { date: formatRentalDate(referral.created_at) });
+    details.append(name, joined);
+    row.append(avatar, details);
+    list.append(row);
+  }
+  if (!data.referrals.length) {
+    const empty = document.createElement("div");
+    empty.className = "invite-row";
+    const message = document.createElement("span");
+    message.textContent = t("joined2days");
+    empty.append(message);
+    list.append(empty);
+  }
+}
+
+async function refreshReferrals() {
+  const data = await apiRequest("/api/referrals");
+  if (!Number.isInteger(data.total) || !Array.isArray(data.referrals)
+    || typeof data.referralLink !== "string") {
+    throw new Error("Referral response is invalid.");
+  }
+  loadedReferralData = data;
+  renderReferrals(data);
+}
+
+function withdrawalStatusText(status) {
+  const keys = {
+    pending: "withdrawalStatusPending",
+    approved: "withdrawalStatusApproved",
+    rejected: "withdrawalStatusRejected",
+    paid: "withdrawalStatusPaid",
+  };
+  const key = keys[status];
+  if (!key) throw new Error("Withdrawal status is invalid.");
+  return t(key);
+}
+
+function renderWithdrawalHistory(withdrawals) {
+  const section = document.querySelector("#withdrawal-history");
+  const list = document.querySelector("#withdrawal-history-list");
+  list.replaceChildren();
+  section.hidden = withdrawals.length === 0;
+  for (const withdrawal of withdrawals) {
+    const row = document.createElement("article");
+    row.className = "withdrawal-history-row";
+    const amount = document.createElement("strong");
+    amount.textContent = `${formatNanoTon(withdrawal.amount_nano)} TON`;
+    const info = document.createElement("span");
+    info.textContent = `${withdrawalStatusText(withdrawal.status)} · ${formatRentalDate(withdrawal.created_at)}`;
+    row.append(amount, info);
+    list.append(row);
+  }
+}
+
+async function refreshWithdrawals() {
+  const { withdrawals } = await apiRequest("/api/withdrawals");
+  if (!Array.isArray(withdrawals)) throw new Error("Withdrawal response is invalid.");
+  loadedWithdrawals = withdrawals;
+  renderWithdrawalHistory(withdrawals);
 }
 
 async function refreshCustomComputers() {
@@ -562,6 +678,8 @@ function applyLanguage(language) {
   });
   renderServers(activeFilter);
   if (loadedRentals.length) renderRentals(loadedRentals);
+  if (loadedReferralData) renderReferrals(loadedReferralData);
+  if (loadedWithdrawals.length) renderWithdrawalHistory(loadedWithdrawals);
   renderTelegramProfile();
   if (activeModal === "withdrawal") {
     document.querySelector("#modal-title").textContent = t("modalWithdrawTitle");
@@ -690,6 +808,12 @@ async function loadAuthenticatedAppData() {
     refreshRentals().catch((error) => {
       showToast(t("rentalFetchError", { error: error.message }));
     }),
+    refreshReferrals().catch((error) => {
+      showToast(t("referralFetchError", { error: error.message }));
+    }),
+    refreshWithdrawals().catch((error) => {
+      showToast(t("withdrawalFetchError", { error: error.message }));
+    }),
   ]);
 }
 
@@ -772,9 +896,13 @@ function renderServers(filter = "all") {
 }
 
 async function copyReferral() {
-  const link = document.querySelector("#referral-link").textContent;
+  const link = document.querySelector("#referral-link").textContent.trim();
+  if (!/^https:\/\/t\.me\/[A-Za-z0-9_]{5,32}\?startapp=ref_[0-9]{1,20}$/.test(link)) {
+    showToast(t("referralLinkUnavailable"));
+    return;
+  }
   try {
-    await navigator.clipboard.writeText(`https://${link}`);
+    await navigator.clipboard.writeText(link);
     showToast(t("toastCopy"));
   } catch {
     showToast(t("toastCopyFailed"));
@@ -823,12 +951,15 @@ document.addEventListener("click", (event) => {
   if (action === "copy") void copyReferral();
 });
 
-document.querySelector("#withdrawal-form").addEventListener("submit", (event) => {
+document.querySelector("#withdrawal-form").addEventListener("submit", async (event) => {
   event.preventDefault();
+  if (withdrawalInProgress) return;
   const form = event.currentTarget;
-  const amount = Number(form.elements.amount.value);
+  const amountText = form.elements.amount.value.trim();
+  const amount = Number(amountText);
   const address = form.elements.address.value.trim();
   const status = document.querySelector("#withdrawal-status");
+  const submit = form.querySelector('button[type="submit"]');
   withdrawalStatusKey = "";
   status.textContent = "";
 
@@ -839,7 +970,7 @@ document.querySelector("#withdrawal-form").addEventListener("submit", (event) =>
     return;
   }
 
-  const isTonAddress = /^(?:-?\d+:[0-9a-fA-F]{64}|[A-Za-z0-9+/_-]{48}={0,2})$/.test(address);
+  const isTonAddress = /^(?:-?\d+:[0-9a-fA-F]{64}|[A-Za-z0-9+/_-]{48})$/.test(address);
   if (!isTonAddress) {
     withdrawalStatusKey = "withdrawalAddressError";
     status.textContent = t(withdrawalStatusKey);
@@ -847,8 +978,43 @@ document.querySelector("#withdrawal-form").addEventListener("submit", (event) =>
     return;
   }
 
-  withdrawalStatusKey = "withdrawalNotSent";
-  status.textContent = t(withdrawalStatusKey);
+  if (!window.Telegram?.WebApp?.initData) {
+    status.textContent = t("telegramRequired");
+    return;
+  }
+  withdrawalInProgress = true;
+  submit.disabled = true;
+  try {
+    await apiRequest("/api/withdrawals", {
+      method: "POST",
+      body: { amountTon: amountText, address },
+    });
+    closeModal();
+    showToast(t("withdrawalSubmitted"));
+    await Promise.all([
+      refreshProfileBalance().catch((error) => showToast(t("profileFetchError", { error: error.message }))),
+      refreshWithdrawals().catch((error) => showToast(t("withdrawalFetchError", { error: error.message }))),
+    ]);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    withdrawalStatusKey = message.includes("Insufficient balance")
+      ? "withdrawalBalanceError"
+      : message.includes("Only one withdrawal")
+        || message.includes("Withdrawal limit is one request per week")
+        || message.includes("withdrawals.telegram_user_id")
+        ? "withdrawalFrequencyError"
+        : message.includes("minimum withdrawal")
+          ? "withdrawalMinimumError"
+          : message.includes("valid TON address")
+            ? "withdrawalAddressError"
+            : "";
+    status.textContent = withdrawalStatusKey
+      ? t(withdrawalStatusKey)
+      : message || t("withdrawalRequestError");
+  } finally {
+    withdrawalInProgress = false;
+    submit.disabled = false;
+  }
 });
 
 document.querySelector("#withdrawal-form").addEventListener("input", () => {
