@@ -20,6 +20,12 @@ const translations = {
     telegramRequired: "Откройте приложение через Telegram, чтобы создать заказ.",
     tonConnectUnavailable: "Не удалось загрузить TON Connect. Обновите страницу и попробуйте ещё раз.",
     walletConnectPrompt: "Подключите TON-кошелёк, чтобы продолжить оплату.",
+    paymentChoiceTitle: "Выберите способ оплаты",
+    paymentChoiceText: "Аренда на 30 дней: {price} TON. Внутренний баланс: {balance} TON.",
+    payWithWallet: "Оплатить TON-кошельком",
+    payFromBalance: "Оплатить с внутреннего баланса",
+    paymentBalanceSuccess: "Оплачено с внутреннего баланса. Аренда началась; компьютер ожидает подготовки администратора.",
+    insufficientRentalBalance: "На внутреннем балансе недостаточно средств. Пополните баланс или выберите оплату TON-кошельком.",
     orderPreparing: "Создаём защищённый заказ…",
     paymentWaiting: "Заказ создан. Подтвердите перевод в кошельке; затем ожидайте проверки сети TON.",
     paymentVerifying: "Перевод отправлен кошельком. Проверяем подтверждение в блокчейне…",
@@ -35,7 +41,7 @@ const translations = {
     computersForMining: "ДОСТУПНЫЕ КОНФИГУРАЦИИ", pcCatalog: "Компьютеры для аренды",
     catalogSubtitle: "Выберите конфигурацию под свои задачи и бюджет.",
     filterPcs: "Фильтр компьютеров", budgetPcs: "Бюджетные", advanced: "Продвинутые",
-    catalogNotice: "Оплата доступна через TON Connect в Telegram. Аренда длится 30 дней.",
+    catalogNotice: "Оплатите TON-кошельком через Telegram или внутренним балансом. Аренда длится 30 дней.",
     rent: "Арендовать", dailyProfit: "Оценочная доходность", profitabilityUnavailable: "Нет данных",
     perDay: "в день", monthly: "в месяц", gpu: "Видеокарта", cpu: "Процессор", ram: "ОЗУ", storage: "Накопитель", power: "Блок питания",
     serverPaymentUnavailable: "Не удалось создать заказ. Попробуйте ещё раз.",
@@ -117,6 +123,12 @@ const translations = {
     telegramRequired: "Open the app through Telegram to create an order.",
     tonConnectUnavailable: "Could not load TON Connect. Refresh the page and try again.",
     walletConnectPrompt: "Connect a TON wallet to continue with payment.",
+    paymentChoiceTitle: "Choose a payment method",
+    paymentChoiceText: "30-day rental: {price} TON. In-app balance: {balance} TON.",
+    payWithWallet: "Pay with TON wallet",
+    payFromBalance: "Pay from in-app balance",
+    paymentBalanceSuccess: "Paid from your in-app balance. The rental has started; an administrator will prepare the computer.",
+    insufficientRentalBalance: "Your in-app balance is too low. Add funds or choose payment with a TON wallet.",
     orderPreparing: "Creating a secure order…",
     paymentWaiting: "Order created. Confirm the transfer in your wallet, then wait for TON network verification.",
     paymentVerifying: "The wallet submitted the transfer. Checking its blockchain confirmation…",
@@ -132,7 +144,7 @@ const translations = {
     computersForMining: "AVAILABLE CONFIGURATIONS", pcCatalog: "Computers for rent",
     catalogSubtitle: "Choose a configuration for your needs and budget.",
     filterPcs: "Filter computers", budgetPcs: "Budget", advanced: "Advanced",
-    catalogNotice: "Pay with TON Connect in Telegram. Rentals last 30 days.",
+    catalogNotice: "Pay with a TON wallet in Telegram or use your in-app balance. Rentals last 30 days.",
     rent: "Rent", dailyProfit: "Estimated profitability", profitabilityUnavailable: "No data",
     perDay: "per day", monthly: "per month", gpu: "Graphics card", cpu: "Processor", ram: "RAM", storage: "Storage", power: "Power supply",
     serverPaymentUnavailable: "Could not create the order. Please try again.",
@@ -213,6 +225,12 @@ const translations = {
     telegramRequired: "Відкрийте застосунок через Telegram, щоб створити замовлення.",
     tonConnectUnavailable: "Не вдалося завантажити TON Connect. Оновіть сторінку та спробуйте ще раз.",
     walletConnectPrompt: "Підключіть TON-гаманець, щоб продовжити оплату.",
+    paymentChoiceTitle: "Оберіть спосіб оплати",
+    paymentChoiceText: "Оренда на 30 днів: {price} TON. Внутрішній баланс: {balance} TON.",
+    payWithWallet: "Оплатити TON-гаманцем",
+    payFromBalance: "Оплатити з внутрішнього балансу",
+    paymentBalanceSuccess: "Оплачено з внутрішнього балансу. Оренда почалася; комп'ютер очікує підготовки адміністратором.",
+    insufficientRentalBalance: "На внутрішньому балансі недостатньо коштів. Поповніть його або оберіть оплату TON-гаманцем.",
     orderPreparing: "Створюємо захищене замовлення…",
     paymentWaiting: "Замовлення створено. Підтвердьте переказ у гаманці й зачекайте на перевірку мережі TON.",
     paymentVerifying: "Гаманець надіслав переказ. Перевіряємо підтвердження в блокчейні…",
@@ -228,7 +246,7 @@ const translations = {
     computersForMining: "ДОСТУПНІ КОНФІГУРАЦІЇ", pcCatalog: "Комп'ютери для оренди",
     catalogSubtitle: "Оберіть конфігурацію для своїх завдань і бюджету.",
     filterPcs: "Фільтр комп'ютерів", budgetPcs: "Бюджетні", advanced: "Просунуті",
-    catalogNotice: "Оплата доступна через TON Connect у Telegram. Оренда триває 30 днів.",
+    catalogNotice: "Оплатіть TON-гаманцем через Telegram або внутрішнім балансом. Оренда триває 30 днів.",
     rent: "Орендувати", dailyProfit: "Орієнтовна прибутковість", profitabilityUnavailable: "Немає даних",
     perDay: "на день", monthly: "на місяць", gpu: "Відеокарта", cpu: "Процесор", ram: "ОЗП", storage: "Накопичувач", power: "Блок живлення",
     serverPaymentUnavailable: "Не вдалося створити замовлення. Спробуйте ще раз.",
@@ -300,6 +318,7 @@ let activeFilter = "all";
 let currentTermsVersion = null;
 let consentInProgress = false;
 let activeModal = null;
+let pendingCheckout = null;
 let withdrawalStatusKey = "";
 let withdrawalInProgress = false;
 let tonConnectUI = null;
@@ -597,20 +616,53 @@ async function waitForPaymentConfirmation(orderId) {
   return false;
 }
 
-async function startRentalCheckout(computer, button) {
+async function startRentalCheckout(computer, button, paymentMethod) {
   if (checkoutInProgress) return;
   checkoutInProgress = true;
   if (button) button.disabled = true;
   try {
     if (!window.Telegram?.WebApp?.initData) throw new Error(t("telegramRequired"));
-    showModal(t("modalRentTitle"), t("walletConnectPrompt"), "₮");
+    showModal(
+      t("modalRentTitle"),
+      paymentMethod === "balance" ? t("orderPreparing") : t("walletConnectPrompt"),
+      "₮",
+    );
+    if (paymentMethod === "balance") {
+      const order = await apiRequest("/api/orders", {
+        method: "POST",
+        body: { computerId: computer.id, paymentMethod },
+      });
+      if (order.status !== "paid" || !order.rental?.id) {
+        throw new Error("Backend returned incomplete balance-payment details.");
+      }
+
+      document.querySelector("#modal-text").textContent = t("paymentBalanceSuccess");
+      const updates = await Promise.allSettled([
+        refreshProfileBalance(),
+        refreshRentals(),
+        refreshReferrals(),
+      ]);
+      const updateErrors = [
+        ["profileFetchError", "balance"],
+        ["rentalFetchError", "rentals"],
+        ["referralFetchError", "referrals"],
+      ];
+      updates.forEach((result, index) => {
+        if (result.status === "rejected") {
+          const [key, name] = updateErrors[index];
+          showToast(t(key, { error: `${name}: ${result.reason.message}` }));
+        }
+      });
+      return;
+    }
+
     const connector = getTonConnectUI();
     await waitForTonWallet(connector);
 
     document.querySelector("#modal-text").textContent = t("orderPreparing");
     const order = await apiRequest("/api/orders", {
       method: "POST",
-      body: { computerId: computer.id },
+      body: { computerId: computer.id, paymentMethod },
     });
     if (!order.id || !order.amountNano || !order.recipient || !order.network) {
       throw new Error("Backend returned incomplete payment details.");
@@ -642,7 +694,17 @@ async function startRentalCheckout(computer, button) {
       document.querySelector("#modal-text").textContent = t("paymentStillPending");
     }
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Checkout failed unexpectedly.";
+    const rawMessage = error instanceof Error ? error.message : "Checkout failed unexpectedly.";
+    if (rawMessage.includes("Insufficient app balance")) {
+      pendingCheckout = { computer, button };
+      showPaymentChoice(computer, button);
+      document.querySelector("#modal-text").textContent = `${t("paymentChoiceText", {
+        price: computer.price,
+        balance: document.querySelector("#balance").textContent,
+      })} ${t("insufficientRentalBalance")}`;
+      return;
+    }
+    const message = rawMessage;
     if (activeModal) {
       document.querySelector("#modal-title").textContent = t("modalRentTitle");
       document.querySelector("#modal-text").textContent = message;
@@ -653,6 +715,26 @@ async function startRentalCheckout(computer, button) {
     checkoutInProgress = false;
     if (button?.isConnected) button.disabled = false;
   }
+}
+
+function showPaymentChoice(computer, button) {
+  if (!window.Telegram?.WebApp?.initData) {
+    showModal(t("modalRentTitle"), t("telegramRequired"), "!");
+    return;
+  }
+  pendingCheckout = { computer, button };
+  showModal(
+    t("paymentChoiceTitle"),
+    t("paymentChoiceText", {
+      price: computer.price,
+      balance: document.querySelector("#balance").textContent,
+    }),
+    "₮",
+  );
+  activeModal = "payment-choice";
+  document.querySelector("#withdrawal-confirm").hidden = true;
+  document.querySelector("#payment-choice").hidden = false;
+  document.querySelector("#payment-wallet").focus();
 }
 
 function formatSpec(spec) {
@@ -724,6 +806,9 @@ function applyLanguage(language) {
     document.querySelector("#modal-text").textContent = t("modalWithdrawText");
     document.querySelector("#withdrawal-status").textContent = withdrawalStatusKey ? t(withdrawalStatusKey) : "";
   }
+  if (activeModal === "payment-choice" && pendingCheckout) {
+    showPaymentChoice(pendingCheckout.computer, pendingCheckout.button);
+  }
 }
 
 function showToast(message) {
@@ -738,6 +823,7 @@ function showModal(title, message, icon = "✦") {
   activeModal = "message";
   withdrawalStatusKey = "";
   document.querySelector("#withdrawal-form").hidden = true;
+  document.querySelector("#payment-choice").hidden = true;
   document.querySelector("#withdrawal-confirm").hidden = false;
   document.querySelector("#withdrawal-form").reset();
   document.querySelector("#withdrawal-status").textContent = "";
@@ -763,6 +849,7 @@ function closeModal() {
   modal.classList.remove("open");
   modal.setAttribute("aria-hidden", "true");
   activeModal = null;
+  pendingCheckout = null;
 }
 
 function openConsentGate(version) {
@@ -975,8 +1062,20 @@ document.addEventListener("click", (event) => {
 
   if (action === "close-modal") closeModal();
   if (action === "rent") {
-    const computer = computers.find((item) => item.id === actionButton.dataset.server);
-    if (computer) void startRentalCheckout(computer, actionButton);
+    const computer = [...computers, ...customComputers]
+      .find((item) => item.id === actionButton.dataset.server);
+    if (computer) showPaymentChoice(computer, actionButton);
+  }
+  if (action === "pay-wallet" || action === "pay-balance") {
+    const checkout = pendingCheckout;
+    if (checkout) {
+      pendingCheckout = null;
+      void startRentalCheckout(
+        checkout.computer,
+        checkout.button,
+        action === "pay-balance" ? "balance" : "ton",
+      );
+    }
   }
   if (action === "withdraw") showWithdrawalModal();
   if (action === "wallet") {

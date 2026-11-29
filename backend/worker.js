@@ -292,7 +292,7 @@ async function getRental(orderId, env) {
 
 async function checkOrder(orderId, user, env, origin) {
   const order = await env.DB.prepare(
-    `SELECT id, telegram_user_id, computer_id, amount_nano, status,
+    `SELECT id, telegram_user_id, computer_id, amount_nano, status, payment_method,
             created_at, expires_at, paid_at, transaction_hash
        FROM orders WHERE id = ? AND telegram_user_id = ?`,
   ).bind(orderId, user.id).first();
@@ -887,6 +887,10 @@ async function handleApi(request, env, origin) {
       return json({ error: "Request body must be valid JSON." }, 400, origin);
     }
     const computerId = body?.computerId;
+    const paymentMethod = body?.paymentMethod === undefined ? "ton" : body.paymentMethod;
+    if (paymentMethod !== "ton" && paymentMethod !== "balance") {
+      return json({ error: "Choose TON wallet or app balance as the payment method." }, 400, origin);
+    }
     let price = null;
     if (typeof computerId === "string" && Object.hasOwn(PRICE_TON, computerId)) {
       const archived = await env.DB.prepare(
@@ -905,12 +909,58 @@ async function handleApi(request, env, origin) {
       price = computer?.price_ton;
     }
     if (!price) return json({ error: "Unknown computer selection." }, 400, origin);
+    const amountNano = toNano(price);
+    const now = Math.floor(Date.now() / 1000);
+    if (paymentMethod === "balance") {
+      const orderId = crypto.randomUUID();
+      const rentalId = crypto.randomUUID();
+      try {
+        await env.DB.batch([
+          env.DB.prepare(
+            `INSERT INTO orders (
+               id, telegram_user_id, telegram_username, computer_id, amount_nano,
+               status, created_at, expires_at, paid_at, payment_method
+             ) VALUES (?, ?, ?, ?, ?, 'paid', ?, ?, ?, 'balance')`,
+          ).bind(orderId, user.id, user.username, computerId, amountNano, now, now, now),
+          env.DB.prepare(
+            `INSERT INTO rentals (
+               id, order_id, telegram_user_id, telegram_username, computer_id,
+               start_at, end_at, provisioning_status
+             )
+             SELECT ?, id, telegram_user_id, telegram_username, computer_id,
+                    paid_at, paid_at + ?, 'waiting_admin'
+               FROM orders WHERE id = ? AND status = 'paid'
+                 AND payment_method = 'balance'`,
+          ).bind(rentalId, RENTAL_LIFETIME_SECONDS, orderId),
+        ]);
+      } catch (error) {
+        if (error instanceof Error && error.message.includes("Insufficient app balance")) {
+          return json({ error: "Insufficient app balance for this rental." }, 409, origin);
+        }
+        throw error;
+      }
+      return json({
+        id: orderId,
+        status: "paid",
+        paymentMethod,
+        amountNano,
+        rental: {
+          id: rentalId,
+          order_id: orderId,
+          telegram_user_id: user.id,
+          telegram_username: user.username,
+          computer_id: computerId,
+          start_at: now,
+          end_at: now + RENTAL_LIFETIME_SECONDS,
+          provisioning_status: "waiting_admin",
+        },
+      }, 201, origin);
+    }
     const receiver = normalizeTonAddress(env.TON_RECEIVER);
     if (!receiver || !env.TONCENTER_API_KEY) {
       return json({ error: "TON payments are not configured on the server." }, 503, origin);
     }
 
-    const now = Math.floor(Date.now() / 1000);
     const existing = await env.DB.prepare(
       `SELECT id, amount_nano, created_at, expires_at
          FROM orders
@@ -920,7 +970,7 @@ async function handleApi(request, env, origin) {
     ).bind(user.id, computerId, now).first();
     const order = existing ?? {
       id: crypto.randomUUID(),
-      amount_nano: toNano(price),
+      amount_nano: amountNano,
       created_at: now,
       expires_at: now + ORDER_LIFETIME_SECONDS,
     };

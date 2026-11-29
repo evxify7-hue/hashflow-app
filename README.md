@@ -13,8 +13,9 @@ The static frontend is hosted at `https://evxify7-hue.github.io/hashflow-app/`. 
 
 ## What the payment flow does
 
-- The user opens the Mini App in Telegram, selects a computer, and approves a TON transfer using TON Connect.
-- A Cloudflare Worker verifies Telegram `initData`, creates an order using the server-side catalog price, and checks the incoming TON transaction through Toncenter.
+- The user opens the Mini App in Telegram, selects a computer, then chooses TON Connect or their in-app balance.
+- TON wallet orders are priced by the Worker using the server-side catalog and verified against the incoming TON transaction through Toncenter.
+- In-app balance orders are priced and charged by the Worker. A D1 transaction creates the paid order, debits the balance, records the balance event, and creates the rental atomically; insufficient funds reject the whole transaction.
 - An order is paid only when the receiving address, exact nanoTON amount, unique order comment, transaction success, and finality match.
 - Once confirmed, the paid rental is recorded for 30 days starting at the transaction time. It appears in the user's dashboard as awaiting manual computer setup.
 - An administrator prepares the computer and marks the rental ready in `admin.html`.
@@ -57,6 +58,7 @@ The backend is in `backend/`. It uses Cloudflare Workers and D1. Cloudflare offe
    npx wrangler d1 execute hashflow-db --remote --file=./migration-referral-bonuses.sql
    npx wrangler d1 execute hashflow-db --remote --file=./migration-referral-first-rental.sql
    npx wrangler d1 execute hashflow-db --remote --file=./migration-archived-computers.sql
+   npx wrangler d1 execute hashflow-db --remote --file=./migration-balance-rental-payments.sql
    ```
 
 3. Obtain credentials only if setting up a new Cloudflare environment:
