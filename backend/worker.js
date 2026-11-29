@@ -471,7 +471,7 @@ async function handleApi(request, env, origin) {
   if (path === "/api/referrals" && request.method === "GET") {
     const user = await authenticateTelegram(request, env);
     await requireCurrentConsent(user, env);
-    const [{ total }, { results: referrals }] = await Promise.all([
+    const [{ total }, { results: referrals }, bonus] = await Promise.all([
       env.DB.prepare(
         "SELECT COUNT(*) AS total FROM referrals WHERE referrer_telegram_user_id = ?",
       ).bind(user.id).first(),
@@ -485,11 +485,16 @@ async function handleApi(request, env, origin) {
           ORDER BY referrals.created_at DESC
           LIMIT 20`,
       ).bind(user.id).all(),
+      env.DB.prepare(
+        `SELECT COALESCE(SUM(CAST(amount_nano AS INTEGER)), 0) AS total_nano
+           FROM referral_bonus_awards WHERE referrer_telegram_user_id = ?`,
+      ).bind(user.id).first(),
     ]);
     return json({
       referralLink: `https://t.me/${env.BOT_USERNAME || "hashfloww_bot"}?startapp=ref_${user.id}`,
       total,
       referrals,
+      bonusNano: String(bonus?.total_nano || 0),
     }, 200, origin);
   }
 

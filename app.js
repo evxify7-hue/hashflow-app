@@ -57,6 +57,8 @@ const translations = {
     referralSubtitle: "Делитесь персональной ссылкой и следите за приглашениями.", yourReferralLink: "ВАША РЕФЕРАЛЬНАЯ ССЫЛКА",
     copyLink: "Скопировать ссылку", referralLinkNote: "Ссылка открывает Mini App и привязывает приглашённого к вашему аккаунту.",
     referralLinkUnavailable: "Персональная ссылка появится после входа через Telegram.",
+    referralBonusRate: "0.1 TON за каждого нового пользователя, который присоединился по вашей ссылке.",
+    withdrawalFromReferrals: "Вывести бонусы",
     invited: "Приглашено", people: "человек", bonuses: "Бонусы", activity: "АКТИВНОСТЬ",
     recentInvites: "Последние приглашения", joined2days: "Пока нет приглашений",
     referralJoined: "Присоединился {date}",
@@ -147,6 +149,8 @@ const translations = {
     referralSubtitle: "Share your personal link and keep track of invites.", yourReferralLink: "YOUR REFERRAL LINK",
     copyLink: "Copy link", referralLinkNote: "The link opens the Mini App and attributes the new user to your account.",
     referralLinkUnavailable: "Your personal link is available after opening the app through Telegram.",
+    referralBonusRate: "0.1 TON for every new user who joins using your link.",
+    withdrawalFromReferrals: "Withdraw bonuses",
     invited: "Invited", people: "people", bonuses: "Bonuses", activity: "ACTIVITY",
     recentInvites: "Recent invites", joined2days: "No invites yet",
     referralJoined: "Joined {date}",
@@ -237,6 +241,8 @@ const translations = {
     referralSubtitle: "Діліться персональним посиланням і стежте за запрошеннями.", yourReferralLink: "ВАШЕ РЕФЕРАЛЬНЕ ПОСИЛАННЯ",
     copyLink: "Скопіювати посилання", referralLinkNote: "Посилання відкриває Mini App і прив'язує запрошеного до вашого облікового запису.",
     referralLinkUnavailable: "Персональне посилання з'явиться після входу через Telegram.",
+    referralBonusRate: "0.1 TON за кожного нового користувача, який приєднався за вашим посиланням.",
+    withdrawalFromReferrals: "Вивести бонуси",
     invited: "Запрошено", people: "людей", bonuses: "Бонуси", activity: "АКТИВНІСТЬ",
     recentInvites: "Останні запрошення", joined2days: "Поки немає запрошень",
     referralJoined: "Приєднався {date}",
@@ -439,6 +445,10 @@ async function refreshProfileBalance() {
 function renderReferrals(data) {
   document.querySelector("#referral-link").textContent = data.referralLink;
   document.querySelector("#referral-count").textContent = String(data.total);
+  if (typeof data.bonusNano !== "string" || !/^\d+$/.test(data.bonusNano)) {
+    throw new Error("Referral bonus response is invalid.");
+  }
+  document.querySelector("#referral-bonus-total").textContent = formatNanoTon(data.bonusNano);
   const list = document.querySelector("#referral-list");
   list.replaceChildren();
   for (const referral of data.referrals) {

@@ -19,7 +19,7 @@ The static frontend is hosted at `https://evxify7-hue.github.io/hashflow-app/`. 
 - Once confirmed, the paid rental is recorded for 30 days starting at the transaction time. It appears in the user's dashboard as awaiting manual computer setup.
 - An administrator prepares the computer and marks the rental ready in `admin.html`.
 - On authenticated Mini App visits, the Worker records the Telegram user and displays an internal TON-denominated balance. Admin balance changes and withdrawal reservations/refunds are recorded in `balance_events`; this balance is not an on-chain wallet balance.
-- Every user gets a Telegram Mini App referral link (`https://t.me/hashfloww_bot?startapp=ref_<telegram-id>`). When a new user opens the app through that link and consents, the Worker records the referral once. Referral bonuses are not enabled.
+- Every user gets a Telegram Mini App referral link (`https://t.me/hashfloww_bot?startapp=ref_<telegram-id>`). When a new user opens the app through that link and consents, the Worker records the referral once and credits 0.1 TON to the referrer's internal balance. Repeat sign-ins and self-referrals do not create extra bonuses. Total bonuses are shown in the referral section, which also links to the withdrawal form.
 - Users can submit a TON withdrawal request (minimum 15 TON; one request every 7 days). The requested amount is reserved from the internal balance. An administrator can approve or reject it; rejection refunds the balance. Approval does not send TON automatically: the administrator must transfer it manually and then mark the request as paid.
 - Administrators can view all recorded users (loaded in pages), follow Telegram profile links when a username is available, set internal balances, and edit every built-in or custom computer in `admin.html`. Computer edits persist in D1 and the Worker uses the updated price for new orders. The admin may enter a manually estimated daily TON profitability for each computer; it is displayed in the public catalog as an estimate and is not guaranteed.
 - On the first authenticated Mini App visit, users must confirm that they are at least 18 and accept the current user agreement. Accepted consent is recorded per Telegram account; editing the agreement increments its version and requires users to accept it again. Administrators can edit Russian, English, and Ukrainian agreement text in the admin panel.
@@ -52,6 +52,7 @@ The backend is in `backend/`. It uses Cloudflare Workers and D1. Cloudflare offe
    npx wrangler d1 execute hashflow-db --remote --file=./migration-computer-profitability.sql
    npx wrangler d1 execute hashflow-db --remote --file=./migration-terms-consent.sql
    npx wrangler d1 execute hashflow-db --remote --file=./migration-referrals-withdrawals.sql
+   npx wrangler d1 execute hashflow-db --remote --file=./migration-referral-bonuses.sql
    ```
 
 3. Obtain credentials only if setting up a new Cloudflare environment:
