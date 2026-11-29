@@ -299,8 +299,9 @@ function computerForForm(computer) {
   };
 }
 
-function renderComputers(custom, overrides) {
+function renderComputers(custom, overrides, archivedIds = []) {
   computerList.replaceChildren();
+  const archived = new Set(archivedIds);
   const overrideById = new Map(overrides.map((computer) => [computer.id, computer]));
   const builtIn = (window.HASHFLOW_COMPUTERS || []).map((computer) => {
     const override = overrideById.get(computer.id);
@@ -313,7 +314,11 @@ function renderComputers(custom, overrides) {
       : computer;
   });
   const computers = [
-    ...builtIn.map((computer) => ({ ...computer, price_ton: computer.price_ton ?? computer.price })),
+    ...builtIn.map((computer) => ({
+      ...computer,
+      price_ton: computer.price_ton ?? computer.price,
+      active: !archived.has(computer.id),
+    })),
     ...custom,
   ];
   for (const computer of computers) {
@@ -321,7 +326,8 @@ function renderComputers(custom, overrides) {
     const card = document.createElement("article");
     card.className = "admin-computer-card";
     const title = document.createElement("strong");
-    title.textContent = `${computer.model} · ${computer.price_ton} TON/месяц`;
+    const isActive = computer.active === undefined || computer.active === true || computer.active === 1;
+    title.textContent = `${computer.model} · ${computer.price_ton} TON/месяц${isActive ? "" : " · в архиве"}`;
     const specs = document.createElement("span");
     specs.textContent = `${computer.gpu} · ${computer.cpu} · ${computer.ram} · ${computer.storage} · ${computer.power}`;
     const profitability = document.createElement("span");
@@ -329,22 +335,53 @@ function renderComputers(custom, overrides) {
     profitability.textContent = Number(dailyProfitTon) > 0
       ? `Оценочная доходность: ${dailyProfitTon} TON/день`
       : "Оценочная доходность: не указана";
-    const edit = document.createElement("button");
-    edit.className = "secondary-button";
-    edit.type = "button";
-    edit.textContent = "Изменить";
-    edit.addEventListener("click", () => {
-      const fields = computerForForm(computer);
-      for (const [name, value] of Object.entries(fields)) {
-        const input = computerForm.elements.namedItem(name);
-        if (!input) throw new Error(`Поле компьютера ${name} не найдено.`);
-        input.value = value ?? "";
+    const actions = document.createElement("div");
+    actions.className = "admin-computer-actions";
+    if (isActive) {
+      const edit = document.createElement("button");
+      edit.className = "secondary-button";
+      edit.type = "button";
+      edit.textContent = "Изменить";
+      edit.addEventListener("click", () => {
+        const fields = computerForForm(computer);
+        for (const [name, value] of Object.entries(fields)) {
+          const input = computerForm.elements.namedItem(name);
+          if (!input) throw new Error(`Поле компьютера ${name} не найдено.`);
+          input.value = value ?? "";
+        }
+        computerSubmit.textContent = "Сохранить изменения";
+        computerCancel.hidden = false;
+        computerForm.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+      actions.append(edit);
+    }
+    const availability = document.createElement("button");
+    availability.className = isActive ? "danger-button" : "secondary-button";
+    availability.type = "button";
+    availability.textContent = isActive ? "Убрать из каталога" : "Вернуть в каталог";
+    availability.addEventListener("click", async () => {
+      availability.disabled = true;
+      try {
+        await adminRequest(
+          `/api/admin/computers/${encodeURIComponent(computer.id)}/availability`,
+          "POST",
+          { active: !isActive },
+        );
+        const { computers: updated, overrides, archivedIds } = await adminRequest("/api/admin/computers");
+        if (!Array.isArray(updated) || !Array.isArray(overrides) || !Array.isArray(archivedIds)) {
+          throw new Error("Backend вернул некорректный каталог.");
+        }
+        renderComputers(updated, overrides, archivedIds);
+        status.textContent = isActive
+          ? "Компьютер убран из каталога. История его аренд сохранена."
+          : "Компьютер снова доступен для аренды.";
+      } catch (error) {
+        availability.disabled = false;
+        status.textContent = error instanceof Error ? error.message : "Не удалось изменить доступность компьютера.";
       }
-      computerSubmit.textContent = "Сохранить изменения";
-      computerCancel.hidden = false;
-      computerForm.scrollIntoView({ behavior: "smooth", block: "start" });
     });
-    card.append(title, specs, profitability, edit);
+    actions.append(availability);
+    card.append(title, specs, profitability, actions);
     computerList.append(card);
   }
   if (!computers.length) {
@@ -377,7 +414,8 @@ async function loadAdminData() {
     || !Array.isArray(users.users)
     || (users.nextCursor !== null && typeof users.nextCursor !== "string")
     || !Array.isArray(computers.computers)
-    || !Array.isArray(computers.overrides)) {
+    || !Array.isArray(computers.overrides)
+    || !Array.isArray(computers.archivedIds)) {
     throw new Error("Backend вернул некорректные данные панели.");
   }
   if (!statsResponse.stats || typeof statsResponse.stats !== "object") {
@@ -389,7 +427,7 @@ async function loadAdminData() {
   renderWithdrawals(withdrawals.withdrawals);
   userCursor = users.nextCursor;
   usersMoreButton.hidden = !userCursor;
-  renderComputers(computers.computers, computers.overrides);
+  renderComputers(computers.computers, computers.overrides, computers.archivedIds);
   if (!terms.terms || !Number.isInteger(terms.version)) {
     throw new Error("Backend вернул некорректное соглашение.");
   }
@@ -477,11 +515,11 @@ computerForm.addEventListener("submit", async (event) => {
   status.textContent = data.id ? "Сохраняем изменения компьютера…" : "Добавляем компьютер…";
   try {
     await adminRequest("/api/admin/computers", "POST", data);
-    const { computers, overrides } = await adminRequest("/api/admin/computers");
-    if (!Array.isArray(computers) || !Array.isArray(overrides)) {
+    const { computers, overrides, archivedIds } = await adminRequest("/api/admin/computers");
+    if (!Array.isArray(computers) || !Array.isArray(overrides) || !Array.isArray(archivedIds)) {
       throw new Error("Backend вернул некорректный каталог.");
     }
-    renderComputers(computers, overrides);
+    renderComputers(computers, overrides, archivedIds);
     resetComputerForm();
     status.textContent = data.id
       ? "Изменения сохранены. Новая цена действует для следующих заказов."

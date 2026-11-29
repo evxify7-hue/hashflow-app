@@ -582,7 +582,7 @@ async function handleApi(request, env, origin) {
   }
 
   if (request.method === "GET" && path === "/api/computers") {
-    const [{ results: computers }, { results: overrides }] = await Promise.all([
+    const [{ results: computers }, { results: overrides }, { results: archived }] = await Promise.all([
       env.DB.prepare(
         `SELECT id, model, filter, description_ru, description_en, description_uk,
                 gpu, cpu, ram, storage, power, price_ton, daily_profit_ton, color
@@ -595,8 +595,9 @@ async function handleApi(request, env, origin) {
                 gpu, cpu, ram, storage, power, price_ton, daily_profit_ton, color
            FROM computer_overrides`,
       ).all(),
+      env.DB.prepare("SELECT computer_id FROM archived_computers").all(),
     ]);
-    return json({ computers, overrides }, 200, origin);
+    return json({ computers, overrides, archivedIds: archived.map(({ computer_id }) => computer_id) }, 200, origin);
   }
 
   if (path === "/api/admin/orders" && request.method === "GET") {
@@ -721,12 +722,11 @@ async function handleApi(request, env, origin) {
 
   if (path === "/api/admin/computers" && request.method === "GET") {
     if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
-    const [{ results: computers }, { results: overrides }] = await Promise.all([
+    const [{ results: computers }, { results: overrides }, { results: archived }] = await Promise.all([
       env.DB.prepare(
         `SELECT id, model, filter, gpu, cpu, ram, storage, power, price_ton,
-                daily_profit_ton, created_at
+                daily_profit_ton, active, created_at
            FROM custom_computers
-          WHERE active = 1
           ORDER BY created_at DESC`,
       ).all(),
       env.DB.prepare(
@@ -734,8 +734,42 @@ async function handleApi(request, env, origin) {
                 gpu, cpu, ram, storage, power, price_ton, daily_profit_ton, color
            FROM computer_overrides`,
       ).all(),
+      env.DB.prepare("SELECT computer_id FROM archived_computers").all(),
     ]);
-    return json({ computers, overrides }, 200, origin);
+    return json({ computers, overrides, archivedIds: archived.map(({ computer_id }) => computer_id) }, 200, origin);
+  }
+
+  const computerAvailabilityMatch = /^\/api\/admin\/computers\/([A-Za-z0-9-]+)\/availability$/.exec(path);
+  if (computerAvailabilityMatch && request.method === "POST") {
+    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      return json({ error: "Request body must be valid JSON." }, 400, origin);
+    }
+    if (typeof body?.active !== "boolean") {
+      return json({ error: "Computer availability must be true or false." }, 400, origin);
+    }
+    const id = computerAvailabilityMatch[1];
+    if (Object.hasOwn(PRICE_TON, id)) {
+      if (body.active) {
+        await env.DB.prepare("DELETE FROM archived_computers WHERE computer_id = ?").bind(id).run();
+      } else {
+        await env.DB.prepare(
+          "INSERT OR IGNORE INTO archived_computers (computer_id, archived_at) VALUES (?, ?)",
+        ).bind(id, Math.floor(Date.now() / 1000)).run();
+      }
+      return json({ ok: true, active: body.active }, 200, origin);
+    }
+    if (!/^custom-[0-9a-f-]{36}$/i.test(id)) {
+      return json({ error: "Unknown computer selection." }, 400, origin);
+    }
+    const result = await env.DB.prepare(
+      "UPDATE custom_computers SET active = ? WHERE id = ?",
+    ).bind(body.active ? 1 : 0, id).run();
+    if (!result.meta?.changes) return json({ error: "Computer not found." }, 404, origin);
+    return json({ ok: true, active: body.active }, 200, origin);
   }
 
   if (path === "/api/admin/computers" && request.method === "POST") {
@@ -855,6 +889,10 @@ async function handleApi(request, env, origin) {
     const computerId = body?.computerId;
     let price = null;
     if (typeof computerId === "string" && Object.hasOwn(PRICE_TON, computerId)) {
+      const archived = await env.DB.prepare(
+        "SELECT 1 AS archived FROM archived_computers WHERE computer_id = ?",
+      ).bind(computerId).first();
+      if (archived) return json({ error: "This computer is not currently available for rent." }, 409, origin);
       const override = await env.DB.prepare(
         "SELECT price_ton FROM computer_overrides WHERE id = ?",
       ).bind(computerId).first();

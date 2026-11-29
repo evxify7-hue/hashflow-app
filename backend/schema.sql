@@ -212,6 +212,11 @@ CREATE TABLE IF NOT EXISTS custom_computers (
 CREATE INDEX IF NOT EXISTS custom_computers_active_idx
   ON custom_computers (active, created_at DESC);
 
+CREATE TABLE IF NOT EXISTS archived_computers (
+  computer_id TEXT PRIMARY KEY,
+  archived_at INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS computer_overrides (
   id TEXT PRIMARY KEY,
   model TEXT NOT NULL,

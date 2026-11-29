@@ -295,6 +295,9 @@ h2 { margin: 0; font: 650 18px/1.3 Manrope, sans-serif; letter-spacing: -.35px; 
 .admin-user-details strong, .admin-computer-card strong { color: var(--text); font-size: 11px; overflow-wrap: anywhere; }
 .admin-user-details span, .admin-computer-card span { color: #9aa6ad; font-size: 10px; line-height: 1.45; overflow-wrap: anywhere; }
 .admin-computer-card { align-items: flex-start; flex-direction: column; }
+.admin-computer-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.danger-button { min-height: 36px; padding: 0 12px; border: 1px solid #63383a; border-radius: 8px; background: #291a1d; color: #ff9a9f; font-size: 10px; font-weight: 700; }
+.danger-button:hover { background: #3a2024; }
 .secondary-button { flex: 0 0 auto; min-height: 36px; padding: 0 12px; border: 1px solid #34433a; border-radius: 8px; background: #18221b; color: var(--green); font-size: 10px; font-weight: 700; }
 [hidden] { display: none !important; }
 

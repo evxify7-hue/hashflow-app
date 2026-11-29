@@ -308,6 +308,7 @@ let loadedRentals = [];
 let loadedReferralData = null;
 let loadedWithdrawals = [];
 let customComputers = [];
+let archivedComputerIds = new Set();
 
 function t(key, replacements = {}) {
   let value = translations[currentLanguage][key] ?? translations.ru[key] ?? key;
@@ -549,10 +550,12 @@ async function refreshWithdrawals() {
 }
 
 async function refreshCustomComputers() {
-  const { computers: available, overrides } = await apiRequest("/api/computers");
-  if (!Array.isArray(available) || !Array.isArray(overrides)) {
+  const { computers: available, overrides, archivedIds } = await apiRequest("/api/computers");
+  if (!Array.isArray(available) || !Array.isArray(overrides) || !Array.isArray(archivedIds)
+    || archivedIds.some((id) => typeof id !== "string")) {
     throw new Error("Computer catalog response is invalid.");
   }
+  archivedComputerIds = new Set(archivedIds);
   const overrideById = new Map(overrides.map((computer) => [computer.id, computer]));
   for (let index = 0; index < computers.length; index += 1) {
     const computer = computers[index];
@@ -889,6 +892,7 @@ function escapeHtml(value) {
 function renderServers(filter = "all") {
   const list = document.querySelector("#catalog-list");
   const available = [...computers, ...customComputers]
+    .filter((computer) => !archivedComputerIds.has(computer.id))
     .filter((computer) => filter === "all" || computer.filter === filter);
   list.replaceChildren(...available.map((server) => {
     const color = escapeHtml(server.color);
