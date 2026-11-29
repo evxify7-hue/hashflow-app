@@ -355,6 +355,22 @@ async function handleApi(request, env, origin) {
     return json(await getLegalTerms(env), 200, origin);
   }
 
+  if (path === "/api/admin/stats" && request.method === "GET") {
+    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    const now = Math.floor(Date.now() / 1000);
+    const stats = await env.DB.prepare(
+      `SELECT
+         (SELECT COUNT(*) FROM users) AS totalUsers,
+         (SELECT COUNT(*) FROM users WHERE last_seen_at >= ?) AS activeUsers30d,
+         (SELECT COUNT(*) FROM rentals WHERE end_at > ?) AS activeRentals,
+         (SELECT COUNT(*) FROM rentals
+           WHERE end_at > ? AND provisioning_status = 'ready') AS readyRentals,
+         (SELECT COUNT(*) FROM rentals
+           WHERE end_at > ? AND provisioning_status = 'waiting_admin') AS waitingSetupRentals`,
+    ).bind(now - 30 * 24 * 60 * 60, now, now, now).first();
+    return json({ stats }, 200, origin);
+  }
+
   if (path === "/api/admin/terms" && request.method === "GET") {
     if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
     return json(await getLegalTerms(env), 200, origin);

@@ -35,8 +35,24 @@ const computerCancel = document.querySelector("#admin-computer-cancel");
 const termsForm = document.querySelector("#admin-terms-form");
 const termsSubmit = document.querySelector("#admin-terms-submit");
 const secretInput = document.querySelector("#admin-secret");
+const workspace = document.querySelector("#admin-workspace");
 let adminSecret = "";
 let userCursor = null;
+
+function navigateAdmin(section) {
+  const page = [...workspace.querySelectorAll("[data-admin-page]")]
+    .find((item) => item.dataset.adminPage === section);
+  if (!page) throw new Error("Раздел панели администратора не найден.");
+  workspace.querySelectorAll("[data-admin-page]").forEach((item) => {
+    item.hidden = item !== page;
+  });
+  workspace.querySelectorAll("[data-admin-tab]").forEach((button) => {
+    const active = button.dataset.adminTab === section;
+    button.classList.toggle("active", active);
+    if (active) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
+  });
+}
 
 function adminApiUrl(path) {
   const base = window.APP_CONFIG?.apiBaseUrl?.trim();
@@ -97,6 +113,9 @@ function renderRentals(rentals) {
         await adminRequest(`/api/admin/rentals/${encodeURIComponent(rental.id)}/ready`, "POST");
         card.remove();
         status.textContent = "Аренда отмечена как подготовленная.";
+        loadAdminStats().catch((error) => {
+          status.textContent = `Аренда обновлена, но статистику загрузить не удалось: ${error.message}`;
+        });
       } catch (error) {
         button.disabled = false;
         status.textContent = error instanceof Error ? error.message : "Не удалось обновить аренду.";
@@ -189,6 +208,30 @@ async function loadWithdrawals() {
   const { withdrawals } = await adminRequest("/api/admin/withdrawals");
   if (!Array.isArray(withdrawals)) throw new Error("Backend вернул некорректный список заявок на вывод.");
   renderWithdrawals(withdrawals);
+}
+
+function renderAdminStats(stats) {
+  const fields = {
+    activeRentals: "#admin-stat-active-rentals",
+    readyRentals: "#admin-stat-ready-rentals",
+    waitingSetupRentals: "#admin-stat-waiting-rentals",
+    totalUsers: "#admin-stat-total-users",
+    activeUsers30d: "#admin-stat-active-users",
+  };
+  for (const [key, selector] of Object.entries(fields)) {
+    if (!Number.isInteger(stats[key]) || stats[key] < 0) {
+      throw new Error("Backend вернул некорректную статистику.");
+    }
+    document.querySelector(selector).textContent = stats[key].toLocaleString("ru-RU");
+  }
+}
+
+async function loadAdminStats() {
+  const { stats } = await adminRequest("/api/admin/stats");
+  if (!stats || typeof stats !== "object") {
+    throw new Error("Backend вернул некорректную статистику.");
+  }
+  renderAdminStats(stats);
 }
 
 function renderUsers(users) {
@@ -322,7 +365,8 @@ function renderTerms(terms) {
 }
 
 async function loadAdminData() {
-  const [orders, withdrawals, users, computers, terms] = await Promise.all([
+  const [statsResponse, orders, withdrawals, users, computers, terms] = await Promise.all([
+    adminRequest("/api/admin/stats"),
     adminRequest("/api/admin/orders"),
     adminRequest("/api/admin/withdrawals"),
     adminRequest("/api/admin/users"),
@@ -336,6 +380,10 @@ async function loadAdminData() {
     || !Array.isArray(computers.overrides)) {
     throw new Error("Backend вернул некорректные данные панели.");
   }
+  if (!statsResponse.stats || typeof statsResponse.stats !== "object") {
+    throw new Error("Backend вернул некорректную статистику.");
+  }
+  renderAdminStats(statsResponse.stats);
   userList.replaceChildren();
   renderUsers(users.users);
   renderWithdrawals(withdrawals.withdrawals);
@@ -347,6 +395,8 @@ async function loadAdminData() {
   }
   renderTerms(terms.terms);
   renderRentals(orders.rentals);
+  workspace.hidden = false;
+  navigateAdmin("dashboard");
   status.textContent = `Данные загружены · аренды: ${orders.rentals.length}, заявок на вывод: ${withdrawals.withdrawals.length}, пользователей показано: ${users.users.length}, компьютеров в каталоге: ${(window.HASHFLOW_COMPUTERS || []).length + computers.computers.length}.`;
 }
 
@@ -379,6 +429,25 @@ form.addEventListener("submit", async (event) => {
     withdrawalList.replaceChildren();
     userList.replaceChildren();
     computerList.replaceChildren();
+    workspace.hidden = true;
+  }
+});
+
+workspace.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-admin-tab]");
+  if (button) navigateAdmin(button.dataset.adminTab);
+});
+
+document.querySelector("#admin-stats-refresh").addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  try {
+    await loadAdminStats();
+    status.textContent = "Статистика обновлена.";
+  } catch (error) {
+    status.textContent = error instanceof Error ? error.message : "Не удалось обновить статистику.";
+  } finally {
+    button.disabled = false;
   }
 });
 

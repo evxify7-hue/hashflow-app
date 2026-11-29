@@ -19,9 +19,10 @@ The static frontend is hosted at `https://evxify7-hue.github.io/hashflow-app/`. 
 - Once confirmed, the paid rental is recorded for 30 days starting at the transaction time. It appears in the user's dashboard as awaiting manual computer setup.
 - An administrator prepares the computer and marks the rental ready in `admin.html`.
 - On authenticated Mini App visits, the Worker records the Telegram user and displays an internal TON-denominated balance. Admin balance changes and withdrawal reservations/refunds are recorded in `balance_events`; this balance is not an on-chain wallet balance.
-- Every user gets a Telegram Mini App referral link (`https://t.me/hashfloww_bot?startapp=ref_<telegram-id>`). When a new user opens the app through that link and consents, the Worker records the referral once and credits 0.1 TON to the referrer's internal balance. Repeat sign-ins and self-referrals do not create extra bonuses. Total bonuses are shown in the referral section, which also links to the withdrawal form.
+- Every user gets a Telegram Mini App referral link (`https://t.me/hashfloww_bot?startapp=ref_<telegram-id>`). The Worker records a referred user once after they open the app through the link and consent. The referrer receives one 0.1 TON internal-balance bonus only after the referred user completes their first paid computer rental. Repeat rentals and self-referrals do not create extra bonuses. Bonuses already credited under the previous referral rule remain credited and are not clawed back. Total bonuses are shown in the referral section, which also links to the withdrawal form.
 - Users can submit a TON withdrawal request (minimum 15 TON; one request every 7 days). The requested amount is reserved from the internal balance. An administrator can approve or reject it; rejection refunds the balance. Approval does not send TON automatically: the administrator must transfer it manually and then mark the request as paid.
 - Administrators can view all recorded users (loaded in pages), follow Telegram profile links when a username is available, set internal balances, and edit every built-in or custom computer in `admin.html`. Computer edits persist in D1 and the Worker uses the updated price for new orders. The admin may enter a manually estimated daily TON profitability for each computer; it is displayed in the public catalog as an estimate and is not guaranteed.
+- The admin dashboard summarizes all registered users, users active in the past 30 days, active paid rentals, and active rentals marked ready or awaiting setup. "Ready" is an administrator-provided rental status only: hardware and mining telemetry are not integrated, so actual miner operation cannot be verified.
 - On the first authenticated Mini App visit, users must confirm that they are at least 18 and accept the current user agreement. Accepted consent is recorded per Telegram account; editing the agreement increments its version and requires users to accept it again. Administrators can edit Russian, English, and Ukrainian agreement text in the admin panel.
 - The default agreement text is an editable draft, not legal advice. Review and adapt it for the service and applicable jurisdiction before relying on it.
 
@@ -53,6 +54,7 @@ The backend is in `backend/`. It uses Cloudflare Workers and D1. Cloudflare offe
    npx wrangler d1 execute hashflow-db --remote --file=./migration-terms-consent.sql
    npx wrangler d1 execute hashflow-db --remote --file=./migration-referrals-withdrawals.sql
    npx wrangler d1 execute hashflow-db --remote --file=./migration-referral-bonuses.sql
+   npx wrangler d1 execute hashflow-db --remote --file=./migration-referral-first-rental.sql
    ```
 
 3. Obtain credentials only if setting up a new Cloudflare environment:

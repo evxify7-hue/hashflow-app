@@ -33,17 +33,46 @@
           <button class="primary-button" type="submit">Войти и загрузить данные</button>
         </form>
         <p id="admin-status" class="admin-status" role="status" aria-live="polite"></p>
-        <section class="admin-section" aria-labelledby="admin-rentals-title">
+        <div id="admin-workspace" hidden>
+          <nav class="admin-nav" aria-label="Разделы панели администратора">
+            <button type="button" class="admin-nav-item active" data-admin-tab="dashboard" aria-current="page">Главная</button>
+            <button type="button" class="admin-nav-item" data-admin-tab="rentals">Аренды</button>
+            <button type="button" class="admin-nav-item" data-admin-tab="withdrawals">Заявки на вывод</button>
+            <button type="button" class="admin-nav-item" data-admin-tab="users">Пользователи и баланс</button>
+            <button type="button" class="admin-nav-item" data-admin-tab="computers">Каталог компьютеров</button>
+            <button type="button" class="admin-nav-item" data-admin-tab="terms">Соглашение</button>
+          </nav>
+          <section class="admin-page" data-admin-page="dashboard">
+            <div class="page-heading admin-dashboard-heading">
+              <p class="eyebrow">ОБЩАЯ СТАТИСТИКА</p>
+              <h2>Состояние сервиса</h2>
+            </div>
+            <div class="admin-stats-grid">
+              <article class="admin-stat-card"><span>Активные аренды</span><strong id="admin-stat-active-rentals">—</strong><small>Оплаченные сроки ещё не закончились</small></article>
+              <article class="admin-stat-card"><span>Подготовленные компьютеры в аренде</span><strong id="admin-stat-ready-rentals">—</strong><small>Активные аренды со статусом «готов»</small></article>
+              <article class="admin-stat-card"><span>Ожидают подготовки</span><strong id="admin-stat-waiting-rentals">—</strong><small>Активные оплаченные аренды</small></article>
+              <article class="admin-stat-card"><span>Всего пользователей</span><strong id="admin-stat-total-users">—</strong><small>Все зарегистрированные аккаунты</small></article>
+              <article class="admin-stat-card"><span>Активны за 30 дней</span><strong id="admin-stat-active-users">—</strong><small>Пользователи, открывавшие приложение</small></article>
+            </div>
+            <button type="button" class="secondary-button admin-stats-refresh" id="admin-stats-refresh">Обновить статистику</button>
+            <p class="admin-section-note admin-dashboard-note">Подготовленные компьютеры — это аренды, которые администратор отметил как готовые. Подключения к оборудованию и мониторинга реального майнинга пока нет, поэтому фактическую работу майнеров эта панель не проверяет.</p>
+          </section>
+          <section class="admin-page" data-admin-page="rentals" hidden>
+            <section class="admin-section" aria-labelledby="admin-rentals-title">
           <div class="section-heading"><h2 id="admin-rentals-title">Оплаченные аренды</h2></div>
           <p class="admin-section-note">После подготовки компьютера отметьте аренду готовой. Срок 30 дней считается с подтверждения оплаты.</p>
           <div class="admin-rental-list" id="admin-rental-list"></div>
-        </section>
-        <section class="admin-section" aria-labelledby="admin-withdrawals-title">
+            </section>
+          </section>
+          <section class="admin-page" data-admin-page="withdrawals" hidden>
+            <section class="admin-section" aria-labelledby="admin-withdrawals-title">
           <div class="section-heading"><h2 id="admin-withdrawals-title">Заявки на вывод TON</h2></div>
           <p class="admin-section-note">При одобрении отправьте TON вручную на указанный адрес, затем отметьте заявку как выплаченную. При отказе зарезервированная сумма автоматически вернётся пользователю.</p>
           <div class="admin-withdrawal-list" id="admin-withdrawal-list"></div>
-        </section>
-        <section class="admin-section" aria-labelledby="admin-balance-title">
+            </section>
+          </section>
+          <section class="admin-page" data-admin-page="users" hidden>
+            <section class="admin-section" aria-labelledby="admin-balance-title">
           <div class="section-heading"><h2 id="admin-balance-title">Баланс пользователя</h2></div>
           <p class="admin-section-note">Укажите Telegram ID и новый внутренний баланс в TON. Можно выбрать пользователя из списка ниже; баланс не отправляется в кошелёк.</p>
           <form class="admin-form" id="admin-balance-form">
@@ -53,8 +82,10 @@
           </form>
           <div class="admin-user-list" id="admin-user-list"></div>
           <button class="secondary-button" id="admin-users-more" type="button" hidden>Загрузить ещё</button>
-        </section>
-        <section class="admin-section" aria-labelledby="admin-computer-title">
+            </section>
+          </section>
+          <section class="admin-page" data-admin-page="computers" hidden>
+            <section class="admin-section" aria-labelledby="admin-computer-title">
           <div class="section-heading"><h2 id="admin-computer-title">Каталог компьютеров</h2></div>
           <p class="admin-section-note">Здесь показаны все компьютеры, доступные для аренды. Выберите компьютер, чтобы изменить характеристики, описание, месячную цену и оценочную доходность за день. Доходность указывается вручную и не гарантирует фактическую прибыль.</p>
           <form class="admin-form admin-computer-form" id="admin-computer-form">
@@ -76,8 +107,10 @@
             <button class="secondary-button" id="admin-computer-cancel" type="button" hidden>Отменить редактирование</button>
           </form>
           <div class="admin-computer-list" id="admin-computer-list"></div>
-        </section>
-        <section class="admin-section" aria-labelledby="admin-terms-title">
+            </section>
+          </section>
+          <section class="admin-page" data-admin-page="terms" hidden>
+            <section class="admin-section" aria-labelledby="admin-terms-title">
           <div class="section-heading"><h2 id="admin-terms-title">Пользовательское соглашение</h2></div>
           <p class="admin-section-note">Текст показывается при первом входе и на отдельной странице соглашения. После сохранения пользователи должны принять новую версию. Проверьте текст и его соответствие законодательству перед публикацией.</p>
           <form class="admin-form admin-terms-form" id="admin-terms-form">
@@ -86,7 +119,9 @@
             <label class="form-field"><span>Українська</span><textarea name="uk" rows="10" maxlength="20000" required></textarea></label>
             <button class="primary-button" id="admin-terms-submit" type="submit">Сохранить соглашение</button>
           </form>
-        </section>
+            </section>
+          </section>
+        </div>
       </section>
     </main>
   </body>

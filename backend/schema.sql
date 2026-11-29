@@ -94,14 +94,18 @@ BEGIN
     FROM users WHERE telegram_user_id = NEW.referrer_telegram_user_id;
 END;
 
-CREATE TRIGGER IF NOT EXISTS referrals_award_bonus
-AFTER INSERT ON referrals
+CREATE TRIGGER IF NOT EXISTS rentals_award_referral_bonus
+AFTER INSERT ON rentals
 BEGIN
-  INSERT INTO referral_bonus_awards (
+  INSERT OR IGNORE INTO referral_bonus_awards (
     referred_telegram_user_id, referrer_telegram_user_id, amount_nano, created_at
-  ) VALUES (
-    NEW.referred_telegram_user_id, NEW.referrer_telegram_user_id, '100000000', NEW.created_at
-  );
+  )
+  SELECT referrals.referred_telegram_user_id,
+         referrals.referrer_telegram_user_id,
+         '100000000',
+         NEW.start_at
+    FROM referrals
+   WHERE referrals.referred_telegram_user_id = NEW.telegram_user_id;
 END;
 
 CREATE TABLE IF NOT EXISTS withdrawals (
