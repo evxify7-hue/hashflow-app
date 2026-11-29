@@ -54,15 +54,20 @@ const translations = {
     withdrawalStatusApproved: "Одобрена · ожидает ручной выплаты",
     withdrawalStatusRejected: "Отклонена · сумма возвращена на баланс",
     withdrawalStatusPaid: "Выплачена",
-    referralSubtitle: "Делитесь персональной ссылкой и следите за приглашениями.", yourReferralLink: "ВАША РЕФЕРАЛЬНАЯ ССЫЛКА",
-    copyLink: "Скопировать ссылку", referralLinkNote: "Ссылка открывает Mini App и привязывает приглашённого к вашему аккаунту.",
+    referralSubtitle: "Приглашайте друзей по ссылке и получайте бонусы на внутренний баланс.",
+    yourReferralLink: "ВАША РЕФЕРАЛЬНАЯ ССЫЛКА",
+    copyLink: "Скопировать ссылку", referralLinkNote: "Когда друг откроет Mini App через Telegram, его аккаунт будет связан с вашим.",
     referralLinkUnavailable: "Персональная ссылка появится после входа через Telegram.",
-    referralBonusRate: "0.1 TON за каждого нового пользователя, который присоединился по вашей ссылке.",
+    referralRewardTitle: "Бонус за приглашение",
+    referralRewardDescription: "Начисляется один раз после принятия соглашения и первого входа приглашённого через Telegram.",
+    referralWithdrawalNote: "Заявка — от 15 TON и не чаще раза в 7 дней. Её проверяет администратор; перевод выполняется вручную.",
     withdrawalFromReferrals: "Вывести бонусы",
-    invited: "Приглашено", people: "человек", bonuses: "Бонусы", activity: "АКТИВНОСТЬ",
-    recentInvites: "Последние приглашения", joined2days: "Пока нет приглашений",
+    invited: "Приглашено", peopleOne: "человек", peopleFew: "человека", peopleMany: "человек", peopleOther: "человек",
+    bonuses: "Бонусы", activity: "АКТИВНОСТЬ",
+    recentInvites: "Последние приглашения", referralEmptyTitle: "Пока нет приглашений",
+    referralEmptyDescription: "Поделитесь персональной ссылкой, чтобы пригласить первого участника.",
     referralJoined: "Присоединился {date}",
-    referralDisclaimer: "Учёт приглашений работает. Начисление реферальных бонусов пока не подключено.", telegramAccount: "Аккаунт Telegram",
+    telegramAccount: "Аккаунт Telegram",
     profileTelegramUnavailable: "Откройте мини-приложение кнопкой меню бота", telegramId: "ID: {id}",
     inviteFriends: "ПРИГЛАШАЙТЕ ДРУЗЕЙ", referralProgram: "Реферальная программа",
     yourAccount: "ВАШ АККАУНТ", profileSettings: "Профиль и настройки",
@@ -146,15 +151,19 @@ const translations = {
     withdrawalStatusApproved: "Approved · awaiting manual payout",
     withdrawalStatusRejected: "Rejected · amount returned to balance",
     withdrawalStatusPaid: "Paid",
-    referralSubtitle: "Share your personal link and keep track of invites.", yourReferralLink: "YOUR REFERRAL LINK",
-    copyLink: "Copy link", referralLinkNote: "The link opens the Mini App and attributes the new user to your account.",
+    referralSubtitle: "Invite friends with your link and earn bonuses to your in-app balance.",
+    yourReferralLink: "YOUR REFERRAL LINK",
+    copyLink: "Copy link", referralLinkNote: "When a friend opens the Mini App through Telegram, their account is linked to yours.",
     referralLinkUnavailable: "Your personal link is available after opening the app through Telegram.",
-    referralBonusRate: "0.1 TON for every new user who joins using your link.",
+    referralRewardTitle: "Bonus for each referral",
+    referralRewardDescription: "Credited once after the invited user accepts the agreement and first opens the app through Telegram.",
+    referralWithdrawalNote: "Requests start at 15 TON and are limited to one every 7 days. An administrator reviews each request; transfers are sent manually.",
     withdrawalFromReferrals: "Withdraw bonuses",
-    invited: "Invited", people: "people", bonuses: "Bonuses", activity: "ACTIVITY",
-    recentInvites: "Recent invites", joined2days: "No invites yet",
+    invited: "Invited", peopleOne: "person", peopleOther: "people", bonuses: "Bonuses", activity: "ACTIVITY",
+    recentInvites: "Recent invites", referralEmptyTitle: "No referrals yet",
+    referralEmptyDescription: "Share your personal link to invite your first friend.",
     referralJoined: "Joined {date}",
-    referralDisclaimer: "Invite tracking is active. Referral bonuses are not enabled yet.", telegramAccount: "Telegram account",
+    telegramAccount: "Telegram account",
     profileTelegramUnavailable: "Open the Mini App using the bot's menu button", telegramId: "ID: {id}",
     inviteFriends: "INVITE FRIENDS", referralProgram: "Referral program",
     yourAccount: "YOUR ACCOUNT", profileSettings: "Profile & settings",
@@ -238,15 +247,20 @@ const translations = {
     withdrawalStatusApproved: "Схвалена · очікує ручної виплати",
     withdrawalStatusRejected: "Відхилена · суму повернуто на баланс",
     withdrawalStatusPaid: "Виплачена",
-    referralSubtitle: "Діліться персональним посиланням і стежте за запрошеннями.", yourReferralLink: "ВАШЕ РЕФЕРАЛЬНЕ ПОСИЛАННЯ",
-    copyLink: "Скопіювати посилання", referralLinkNote: "Посилання відкриває Mini App і прив'язує запрошеного до вашого облікового запису.",
+    referralSubtitle: "Запрошуйте друзів за посиланням і отримуйте бонуси на внутрішній баланс.",
+    yourReferralLink: "ВАШЕ РЕФЕРАЛЬНЕ ПОСИЛАННЯ",
+    copyLink: "Скопіювати посилання", referralLinkNote: "Коли друг відкриє Mini App через Telegram, його обліковий запис буде пов'язано з вашим.",
     referralLinkUnavailable: "Персональне посилання з'явиться після входу через Telegram.",
-    referralBonusRate: "0.1 TON за кожного нового користувача, який приєднався за вашим посиланням.",
+    referralRewardTitle: "Бонус за запрошення",
+    referralRewardDescription: "Нараховується один раз після прийняття угоди та першого входу запрошеного через Telegram.",
+    referralWithdrawalNote: "Заявка — від 15 TON, не частіше одного разу на 7 днів. Її перевіряє адміністратор; переказ виконується вручну.",
     withdrawalFromReferrals: "Вивести бонуси",
-    invited: "Запрошено", people: "людей", bonuses: "Бонуси", activity: "АКТИВНІСТЬ",
-    recentInvites: "Останні запрошення", joined2days: "Поки немає запрошень",
+    invited: "Запрошено", peopleOne: "людина", peopleFew: "людини", peopleMany: "людей", peopleOther: "людей",
+    bonuses: "Бонуси", activity: "АКТИВНІСТЬ",
+    recentInvites: "Останні запрошення", referralEmptyTitle: "Поки немає запрошень",
+    referralEmptyDescription: "Поділіться персональним посиланням, щоб запросити першого учасника.",
     referralJoined: "Приєднався {date}",
-    referralDisclaimer: "Облік запрошень працює. Нарахування реферальних бонусів поки не підключено.", telegramAccount: "Обліковий запис Telegram",
+    telegramAccount: "Обліковий запис Telegram",
     profileTelegramUnavailable: "Відкрийте міні-застосунок кнопкою меню бота", telegramId: "ID: {id}",
     inviteFriends: "ЗАПРОШУЙТЕ ДРУЗІВ", referralProgram: "Реферальна програма",
     yourAccount: "ВАШ ОБЛІКОВИЙ ЗАПИС", profileSettings: "Профіль і налаштування",
@@ -445,6 +459,9 @@ async function refreshProfileBalance() {
 function renderReferrals(data) {
   document.querySelector("#referral-link").textContent = data.referralLink;
   document.querySelector("#referral-count").textContent = String(data.total);
+  const pluralCategory = new Intl.PluralRules(currentLanguage).select(data.total);
+  const pluralKey = `people${pluralCategory[0].toUpperCase()}${pluralCategory.slice(1)}`;
+  document.querySelector("#referral-count-unit").textContent = t(pluralKey);
   if (typeof data.bonusNano !== "string" || !/^\d+$/.test(data.bonusNano)) {
     throw new Error("Referral bonus response is invalid.");
   }
@@ -469,10 +486,18 @@ function renderReferrals(data) {
   }
   if (!data.referrals.length) {
     const empty = document.createElement("div");
-    empty.className = "invite-row";
-    const message = document.createElement("span");
-    message.textContent = t("joined2days");
-    empty.append(message);
+    empty.className = "invite-empty";
+    const icon = document.createElement("span");
+    icon.className = "invite-empty-icon";
+    icon.setAttribute("aria-hidden", "true");
+    icon.textContent = "↗";
+    const details = document.createElement("span");
+    const title = document.createElement("strong");
+    title.textContent = t("referralEmptyTitle");
+    const description = document.createElement("small");
+    description.textContent = t("referralEmptyDescription");
+    details.append(title, description);
+    empty.append(icon, details);
     list.append(empty);
   }
 }

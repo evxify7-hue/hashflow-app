@@ -184,14 +184,26 @@ h2 { margin: 0; font: 650 18px/1.3 Manrope, sans-serif; letter-spacing: -.35px; 
 .referral-link-row { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; width: min(100%, 380px); padding: 10px 11px; border: 1px solid #34412f; border-radius: 8px; background: #101713; }
 .referral-link-row code { overflow: hidden; color: #d7e5cd; font: 10px "DM Sans", sans-serif; text-overflow: ellipsis; white-space: nowrap; }
 .copy-button { flex: 0 0 24px; height: 24px; border: 0; border-radius: 5px; background: #24311e; color: var(--green); }
-.referral-note { margin: 9px 0 0; color: #869284; font-size: 9px; }
+.referral-note { max-width: 430px; margin: 10px 0 0; color: #a4b09f; font-size: 11px; line-height: 1.5; }
 .referral-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; margin-top: 13px; }
 .referral-stats .stat-card { padding: 15px; }
-.referral-bonus-rate { margin: 10px 0; color: #9aa6ad; font-size: 10px; line-height: 1.5; }
-.referral-withdraw-button { margin-bottom: 22px; }
+.referral-reward-card { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 14px; margin-top: 12px; border: 1px solid #2e3b2c; border-radius: 12px; background: linear-gradient(110deg, #172019, #131b19 72%); }
+.referral-reward-icon { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; background: #24311e; color: var(--green); font-size: 17px; }
+.referral-reward-copy { min-width: 0; }
+.referral-reward-copy strong { color: #e7f2e3; font-size: 11px; font-weight: 700; }
+.referral-reward-copy p { margin: 4px 0 0; color: #9aa6a0; font-size: 10px; line-height: 1.5; }
+.referral-reward-amount { color: var(--green); font: 800 17px Manrope, sans-serif; white-space: nowrap; }
+.referral-reward-amount small { font: 600 9px "DM Sans", sans-serif; }
+.referral-withdraw-button { margin-top: 12px; }
+.referral-withdraw-note { margin: 8px 0 0; color: #8e9a94; font-size: 10px; line-height: 1.55; }
 .invite-list { overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .invite-row { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
 .invite-row:last-child { border-bottom: 0; }
+.invite-empty { display: flex; align-items: center; gap: 12px; padding: 15px; }
+.invite-empty-icon { width: 34px; height: 34px; flex: 0 0 34px; display: grid; place-items: center; border-radius: 50%; background: #202b1c; color: var(--green); font-size: 15px; }
+.invite-empty > span:last-child { display: flex; min-width: 0; flex-direction: column; gap: 4px; }
+.invite-empty strong { color: #dce5e1; font-size: 11px; }
+.invite-empty small { color: #89969e; font-size: 10px; line-height: 1.45; }
 .withdrawal-history { margin: 14px 0 22px; }
 .withdrawal-history .section-heading { margin-bottom: 8px; }
 .withdrawal-history-list { display: grid; gap: 8px; }

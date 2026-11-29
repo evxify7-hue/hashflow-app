@@ -175,13 +175,13 @@
             </div>
             <p class="card-label" data-i18n="yourReferralLink">ВАША РЕФЕРАЛЬНАЯ ССЫЛКА</p>
             <div class="referral-link-row"><code id="referral-link">Откройте Mini App через Telegram</code><button class="copy-button" data-action="copy" aria-label="Скопировать ссылку" data-i18n-aria="copyLink">⧉</button></div>
-            <p class="referral-note" data-i18n="referralLinkNote">Персональная ссылка открывает Mini App и привязывает приглашённого к вашему аккаунту.</p>
+            <p class="referral-note" data-i18n="referralLinkNote">Когда друг откроет Mini App через Telegram, его аккаунт будет связан с вашим.</p>
           </article>
           <div class="referral-stats">
             <article class="stat-card">
               <span class="stat-icon purple" aria-hidden="true">◎</span>
               <p class="stat-label" data-i18n="invited">Приглашено</p>
-              <strong><span id="referral-count">0</span> <small data-i18n="people">человек</small></strong>
+              <strong><span id="referral-count">0</span> <small id="referral-count-unit">человек</small></strong>
             </article>
             <article class="stat-card">
               <span class="stat-icon green" aria-hidden="true">◎</span>
@@ -189,13 +189,20 @@
               <strong><span id="referral-bonus-total">0</span> <small>TON</small></strong>
             </article>
           </div>
-          <p class="referral-bonus-rate" data-i18n="referralBonusRate">0.1 TON за каждого нового пользователя, который присоединился по вашей ссылке.</p>
+          <article class="referral-reward-card">
+            <span class="referral-reward-icon" aria-hidden="true">✦</span>
+            <div class="referral-reward-copy">
+              <strong data-i18n="referralRewardTitle">Бонус за приглашение</strong>
+              <p data-i18n="referralRewardDescription">Начисляется один раз после принятия соглашения и первого входа приглашённого через Telegram.</p>
+            </div>
+            <strong class="referral-reward-amount">0.1 <small>TON</small></strong>
+          </article>
           <button class="primary-button wide-button referral-withdraw-button" data-action="withdraw" data-i18n="withdrawalFromReferrals">Вывести бонусы</button>
+          <p class="referral-withdraw-note" data-i18n="referralWithdrawalNote">Заявка — от 15 TON и не чаще раза в 7 дней. Её проверяет администратор; перевод выполняется вручную.</p>
           <div class="section-heading section-heading-spaced">
             <div><p class="eyebrow" data-i18n="activity">АКТИВНОСТЬ</p><h2 data-i18n="recentInvites">Последние приглашения</h2></div>
           </div>
           <div class="invite-list" id="referral-list"></div>
-          <p class="disclaimer" data-i18n="referralDisclaimer">Учёт приглашений работает. Начисление реферальных бонусов пока не подключено.</p>
         </section>
 
         <section class="view" id="profile-view" aria-labelledby="profile-title">
