@@ -113,6 +113,87 @@ function toNano(ton) {
   return (BigInt(whole) * 1_000_000_000n + BigInt(fraction.padEnd(9, "0"))).toString();
 }
 
+async function accrueRentalProfits(userId, env, now) {
+  const { results: rentals } = await env.DB.prepare(
+    `SELECT id, computer_id, start_at, end_at
+       FROM rentals
+      WHERE telegram_user_id = ? AND provisioning_status = 'ready'
+        AND start_at < ? AND end_at > start_at`,
+  ).bind(userId, now).all();
+  if (rentals.length === 0) return;
+
+  const [{ results: overrides }, { results: customs }, { results: ledgers }] = await Promise.all([
+    env.DB.prepare(
+      "SELECT id, daily_profit_ton FROM computer_overrides",
+    ).all(),
+    env.DB.prepare(
+      "SELECT id, daily_profit_ton FROM custom_computers WHERE active = 1",
+    ).all(),
+    env.DB.prepare(
+      `SELECT rental_id, credited_through, accrued_nano
+         FROM rental_profit_accruals
+        WHERE rental_id IN (${rentals.map(() => "?").join(",")})`,
+    ).bind(...rentals.map((rental) => rental.id)).all(),
+  ]);
+
+  const rates = new Map();
+  overrides.forEach((item) => rates.set(item.id, item.daily_profit_ton || "0"));
+  customs.forEach((item) => {
+    if (!rates.has(item.id)) rates.set(item.id, item.daily_profit_ton || "0");
+  });
+  const ledgerByRental = new Map(ledgers.map((ledger) => [ledger.rental_id, ledger]));
+  const statements = [];
+
+  for (const rental of rentals) {
+    const ledger = ledgerByRental.get(rental.id);
+    const creditedThrough = ledger?.credited_through ?? rental.start_at;
+    const effectiveEnd = Math.min(now, rental.end_at);
+    const elapsedDays = Math.floor((effectiveEnd - creditedThrough) / (24 * 60 * 60));
+    if (elapsedDays <= 0) continue;
+
+    const rate = rates.get(rental.computer_id) || "0";
+    if (!/^(?:0|[1-9]\d{0,7})(?:\.\d{1,9})?$/.test(rate)) continue;
+    let amountNano;
+    try {
+      amountNano = (BigInt(toNano(rate)) * BigInt(elapsedDays)).toString();
+    } catch {
+      continue;
+    }
+    if (amountNano === "0") continue;
+
+    const newCreditedThrough = creditedThrough + elapsedDays * 24 * 60 * 60;
+    const previousAccrued = ledger?.accrued_nano || "0";
+    const newAccrued = (BigInt(previousAccrued) + BigInt(amountNano)).toString();
+    statements.push(
+      env.DB.prepare(
+        `INSERT INTO balance_events (
+           id, telegram_user_id, previous_balance_nano, new_balance_nano, created_at
+         )
+         SELECT 'rental-profit-' || ? || '-' || ?, telegram_user_id,
+                balance_nano,
+                printf('%d', CAST(balance_nano AS INTEGER) + CAST(? AS INTEGER)),
+                ?
+           FROM users WHERE telegram_user_id = ?`,
+      ).bind(rental.id, newCreditedThrough, amountNano, now, userId),
+      env.DB.prepare(
+        `UPDATE users
+            SET balance_nano = printf('%d', CAST(balance_nano AS INTEGER) + CAST(? AS INTEGER))
+          WHERE telegram_user_id = ?`,
+      ).bind(amountNano, userId),
+      env.DB.prepare(
+        `INSERT INTO rental_profit_accruals
+           (rental_id, credited_through, accrued_nano, updated_at)
+         VALUES (?, ?, ?, ?)
+         ON CONFLICT(rental_id) DO UPDATE SET
+           credited_through = excluded.credited_through,
+           accrued_nano = excluded.accrued_nano,
+           updated_at = excluded.updated_at`,
+      ).bind(rental.id, newCreditedThrough, newAccrued, now),
+    );
+  }
+  if (statements.length > 0) await env.DB.batch(statements);
+}
+
 function safeEqual(left, right) {
   if (left.length !== right.length) return false;
   let difference = 0;
@@ -453,6 +534,7 @@ async function handleApi(request, env, origin) {
     const user = await authenticateTelegram(request, env);
     await requireCurrentConsent(user, env);
     const now = Math.floor(Date.now() / 1000);
+    await accrueRentalProfits(user.id, env, now);
     const statements = [env.DB.prepare(
       `INSERT INTO users (
          telegram_user_id, telegram_username, first_name, last_name,
@@ -481,7 +563,18 @@ async function handleApi(request, env, origin) {
       `SELECT telegram_user_id, telegram_username, first_name, last_name, balance_nano
          FROM users WHERE telegram_user_id = ?`,
     ).bind(user.id).first();
-    return json({ profile }, 200, origin);
+    const earned = await env.DB.prepare(
+      `SELECT COALESCE(SUM(CAST(accrued_nano AS INTEGER)), 0) AS earned_nano
+         FROM rental_profit_accruals
+         JOIN rentals ON rentals.id = rental_profit_accruals.rental_id
+        WHERE rentals.telegram_user_id = ?`,
+    ).bind(user.id).first();
+    return json({
+      profile: {
+        ...profile,
+        earned_nano: String(earned?.earned_nano || 0),
+      },
+    }, 200, origin);
   }
 
   if (path === "/api/referrals" && request.method === "GET") {

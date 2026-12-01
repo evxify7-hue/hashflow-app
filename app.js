@@ -35,7 +35,7 @@ const translations = {
     rentalFetchError: "Не удалось загрузить аренды: {error}",
     referralFetchError: "Не удалось загрузить приглашения: {error}",
     withdrawalFetchError: "Не удалось загрузить заявки на вывод: {error}",
-    earned: "Прибыль", testData: "Нет данных", uptime: "Аптайм", last30Days: "За последние 30 дней",
+    earned: "Прибыль", profitAccrued: "Начислено по активным арендам", testData: "Нет данных", uptime: "Аптайм", last30Days: "За последние 30 дней",
     monitoring: "МОНИТОРИНГ", yourPcs: "Мои компьютеры", allPcs: "Все компьютеры",
     rentPc: "Выбрать компьютер", noServers: "У вас пока нет арендованных компьютеров.",
     computersForMining: "ДОСТУПНЫЕ КОНФИГУРАЦИИ", pcCatalog: "Компьютеры для аренды",
@@ -138,7 +138,7 @@ const translations = {
     rentalFetchError: "Could not load rentals: {error}",
     referralFetchError: "Could not load invites: {error}",
     withdrawalFetchError: "Could not load withdrawal requests: {error}",
-    earned: "Profit", testData: "No data", uptime: "Uptime", last30Days: "Last 30 days",
+    earned: "Profit", profitAccrued: "Accrued from active rentals", testData: "No data", uptime: "Uptime", last30Days: "Last 30 days",
     monitoring: "MONITORING", yourPcs: "My computers", allPcs: "All computers",
     rentPc: "Choose a computer", noServers: "You do not have any rented computers yet.",
     computersForMining: "AVAILABLE CONFIGURATIONS", pcCatalog: "Computers for rent",
@@ -240,7 +240,7 @@ const translations = {
     rentalFetchError: "Не вдалося завантажити оренди: {error}",
     referralFetchError: "Не вдалося завантажити запрошення: {error}",
     withdrawalFetchError: "Не вдалося завантажити заявки на виведення: {error}",
-    earned: "Прибуток", testData: "Немає даних", uptime: "Аптайм", last30Days: "За останні 30 днів",
+    earned: "Прибуток", profitAccrued: "Нараховано за активними орендами", testData: "Немає даних", uptime: "Аптайм", last30Days: "За останні 30 днів",
     monitoring: "МОНІТОРИНГ", yourPcs: "Мої комп'ютери", allPcs: "Усі комп'ютери",
     rentPc: "Обрати комп'ютер", noServers: "У вас поки немає орендованих комп'ютерів.",
     computersForMining: "ДОСТУПНІ КОНФІГУРАЦІЇ", pcCatalog: "Комп'ютери для оренди",
@@ -474,6 +474,9 @@ async function refreshProfileBalance() {
     throw new Error("Profile response is invalid.");
   }
   document.querySelector("#balance").textContent = formatNanoTon(profile.balance_nano);
+  if (typeof profile.earned_nano === "string") {
+    document.querySelector("#earned-profit").textContent = formatNanoTon(profile.earned_nano);
+  }
 }
 
 function renderReferrals(data) {

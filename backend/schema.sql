@@ -58,6 +58,13 @@ CREATE TABLE IF NOT EXISTS balance_events (
 CREATE INDEX IF NOT EXISTS balance_events_user_created_idx
   ON balance_events (telegram_user_id, created_at DESC);
 
+CREATE TABLE IF NOT EXISTS rental_profit_accruals (
+  rental_id TEXT PRIMARY KEY REFERENCES rentals(id),
+  credited_through INTEGER NOT NULL,
+  accrued_nano TEXT NOT NULL DEFAULT '0',
+  updated_at INTEGER NOT NULL
+);
+
 CREATE TRIGGER IF NOT EXISTS orders_balance_check
 BEFORE INSERT ON orders
 WHEN NEW.payment_method = 'balance'
