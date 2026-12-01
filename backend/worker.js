@@ -393,9 +393,9 @@ async function checkOrder(orderId, user, env, origin) {
         env.DB.prepare(
           `INSERT OR IGNORE INTO rentals (
              id, order_id, telegram_user_id, telegram_username, computer_id,
-             start_at, end_at, provisioning_status
+             start_at, end_at, uptime_tracking_started_at, provisioning_status
            )
-           SELECT ?, id, telegram_user_id, ?, computer_id, ?, ?, 'waiting_admin'
+           SELECT ?, id, telegram_user_id, ?, computer_id, ?, ?, ?, 'waiting_admin'
              FROM orders
             WHERE id = ? AND status = 'paid' AND transaction_hash = ?`,
         ).bind(
@@ -403,6 +403,7 @@ async function checkOrder(orderId, user, env, origin) {
           user.username,
           paidAt,
           paidAt + RENTAL_LIFETIME_SECONDS,
+          paidAt,
           order.id,
           payment.hash,
         ),
@@ -563,16 +564,43 @@ async function handleApi(request, env, origin) {
       `SELECT telegram_user_id, telegram_username, first_name, last_name, balance_nano
          FROM users WHERE telegram_user_id = ?`,
     ).bind(user.id).first();
-    const earned = await env.DB.prepare(
-      `SELECT COALESCE(SUM(CAST(accrued_nano AS INTEGER)), 0) AS earned_nano
-         FROM rental_profit_accruals
-         JOIN rentals ON rentals.id = rental_profit_accruals.rental_id
-        WHERE rentals.telegram_user_id = ?`,
-    ).bind(user.id).first();
+    const [earned, { results: rentals }] = await Promise.all([
+      env.DB.prepare(
+        `SELECT COALESCE(SUM(CAST(accrued_nano AS INTEGER)), 0) AS earned_nano
+           FROM rental_profit_accruals
+           JOIN rentals ON rentals.id = rental_profit_accruals.rental_id
+          WHERE rentals.telegram_user_id = ?`,
+      ).bind(user.id).first(),
+      env.DB.prepare(
+        `SELECT start_at, end_at, uptime_tracking_started_at, ready_at
+           FROM rentals
+          WHERE telegram_user_id = ? AND end_at > ? AND start_at < ?`,
+      ).bind(user.id, now - 30 * 24 * 60 * 60, now).all(),
+    ]);
+    const uptimeWindowStart = now - 30 * 24 * 60 * 60;
+    let rentedSeconds = 0;
+    let readySeconds = 0;
+    for (const rental of rentals) {
+      const intervalStart = Math.max(
+        rental.start_at,
+        rental.uptime_tracking_started_at,
+        uptimeWindowStart,
+      );
+      const intervalEnd = Math.min(rental.end_at, now);
+      if (intervalEnd <= intervalStart) continue;
+      rentedSeconds += intervalEnd - intervalStart;
+      if (rental.ready_at !== null) {
+        readySeconds += Math.max(0, intervalEnd - Math.max(intervalStart, rental.ready_at));
+      }
+    }
+    const uptimePercent = rentedSeconds > 0
+      ? Math.round((readySeconds / rentedSeconds) * 10000) / 100
+      : null;
     return json({
       profile: {
         ...profile,
         earned_nano: String(earned?.earned_nano || 0),
+        uptime_percent: uptimePercent,
       },
     }, 200, origin);
   }
@@ -963,9 +991,10 @@ async function handleApi(request, env, origin) {
   if (readyMatch && request.method === "POST") {
     if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
     const result = await env.DB.prepare(
-      `UPDATE rentals SET provisioning_status = 'ready'
+      `UPDATE rentals
+          SET provisioning_status = 'ready', ready_at = ?
         WHERE id = ? AND provisioning_status = 'waiting_admin'`,
-    ).bind(readyMatch[1]).run();
+    ).bind(Math.floor(Date.now() / 1000), readyMatch[1]).run();
     if (!result.meta.changes) return json({ error: "Rental not found or already updated." }, 404, origin);
     return json({ ok: true }, 200, origin);
   }
@@ -1018,10 +1047,10 @@ async function handleApi(request, env, origin) {
           env.DB.prepare(
             `INSERT INTO rentals (
                id, order_id, telegram_user_id, telegram_username, computer_id,
-               start_at, end_at, provisioning_status
+               start_at, end_at, uptime_tracking_started_at, provisioning_status
              )
              SELECT ?, id, telegram_user_id, telegram_username, computer_id,
-                    paid_at, paid_at + ?, 'waiting_admin'
+                    paid_at, paid_at + ?, paid_at, 'waiting_admin'
                FROM orders WHERE id = ? AND status = 'paid'
                  AND payment_method = 'balance'`,
           ).bind(rentalId, RENTAL_LIFETIME_SECONDS, orderId),

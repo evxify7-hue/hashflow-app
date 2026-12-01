@@ -23,6 +23,8 @@ CREATE TABLE IF NOT EXISTS rentals (
   computer_id TEXT NOT NULL,
   start_at INTEGER NOT NULL,
   end_at INTEGER NOT NULL,
+  uptime_tracking_started_at INTEGER NOT NULL,
+  ready_at INTEGER,
   provisioning_status TEXT NOT NULL CHECK (
     provisioning_status IN ('waiting_admin', 'ready')
   )

@@ -25,6 +25,7 @@ The static frontend is hosted at `https://evxify7-hue.github.io/hashflow-app/`. 
 - Administrators can view all recorded users (loaded in pages), follow Telegram profile links when a username is available, set internal balances, and edit every built-in or custom computer in `admin.html`. Computer edits persist in D1 and the Worker uses the updated price for new orders. The admin may enter a manually estimated daily TON profitability for each computer; it is displayed in the public catalog as an estimate and is not guaranteed.
 - Computers can be archived and restored from the admin catalog without deleting rental history. Archived built-in computers are excluded from the public catalog and new server-side orders are rejected; custom computers are deactivated in place.
 - The admin dashboard summarizes all registered users, users active in the past 30 days, active paid rentals, and active rentals marked ready or awaiting setup. "Ready" is an administrator-provided rental status only: hardware and mining telemetry are not integrated, so actual miner operation cannot be verified.
+- The user's 30-day uptime estimate counts paid rental time after an administrator marks the computer ready. It does not detect or subtract real hardware or network outages.
 - On the first authenticated Mini App visit, users must confirm that they are at least 18 and accept the current user agreement. Accepted consent is recorded per Telegram account; editing the agreement increments its version and requires users to accept it again. Administrators can edit Russian, English, and Ukrainian agreement text in the admin panel.
 - The default agreement text is an editable draft, not legal advice. Review and adapt it for the service and applicable jurisdiction before relying on it.
 
@@ -59,6 +60,8 @@ The backend is in `backend/`. It uses Cloudflare Workers and D1. Cloudflare offe
    npx wrangler d1 execute hashflow-db --remote --file=./migration-referral-first-rental.sql
    npx wrangler d1 execute hashflow-db --remote --file=./migration-archived-computers.sql
    npx wrangler d1 execute hashflow-db --remote --file=./migration-balance-rental-payments.sql
+   npx wrangler d1 execute hashflow-db --remote --file=./migration-rental-profit-accruals.sql
+   npx wrangler d1 execute hashflow-db --remote --file=./migration-rental-uptime.sql
    ```
 
 3. Obtain credentials only if setting up a new Cloudflare environment:
