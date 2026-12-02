@@ -21,6 +21,7 @@ window.HASHFLOW_COMPUTERS = [
     id: "pc-02",
     model: "Aurora",
     filter: "budget",
+    popular: true,
     tier: { ru: "Бюджетный", en: "Budget", uk: "Бюджетний" },
     description: {
       ru: "Доступная сборка с 8 ГБ видеопамяти и SSD-накопителем.",
@@ -93,6 +94,7 @@ window.HASHFLOW_COMPUTERS = [
     id: "pc-06",
     model: "Quantum",
     filter: "advanced",
+    popular: true,
     tier: { ru: "Начальный", en: "Entry level", uk: "Початковий" },
     description: {
       ru: "Сбалансированная сборка для знакомства с GPU-майнингом.",
@@ -201,6 +203,7 @@ window.HASHFLOW_COMPUTERS = [
     id: "pc-12",
     model: "Vortex",
     filter: "budget",
+    popular: true,
     tier: { ru: "Бюджетный", en: "Budget", uk: "Бюджетний" },
     description: {
       ru: "Сбалансированная бюджетная система с 8 ГБ видеопамяти.",
@@ -255,6 +258,7 @@ window.HASHFLOW_COMPUTERS = [
     id: "pc-15",
     model: "Stratos",
     filter: "advanced",
+    popular: true,
     tier: { ru: "Продвинутый", en: "Advanced", uk: "Просунутий" },
     description: {
       ru: "Больше видеопамяти для требовательных графических проектов.",

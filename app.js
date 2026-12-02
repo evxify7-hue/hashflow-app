@@ -52,7 +52,8 @@ const translations = {
     rentPc: "Выбрать компьютер", noServers: "У вас пока нет арендованных компьютеров.",
     computersForMining: "ДОСТУПНЫЕ КОНФИГУРАЦИИ", pcCatalog: "Компьютеры для аренды",
     catalogSubtitle: "Выберите конфигурацию под свои задачи и бюджет.",
-    filterPcs: "Фильтр компьютеров", budgetPcs: "Бюджетные", advanced: "Продвинутые",
+    filterPcs: "Фильтр компьютеров", popular: "Популярные", popularBadge: "Популярный",
+    budgetPcs: "Бюджетные", advanced: "Продвинутые",
     catalogNotice: "Оплатите TON-кошельком через Telegram или внутренним балансом. Аренда длится 30 дней.",
     rent: "Арендовать", dailyProfit: "Оценочная доходность", profitabilityUnavailable: "Нет данных",
     perDay: "в день", monthly: "в месяц", gpu: "Видеокарта", cpu: "Процессор", ram: "ОЗУ", storage: "Накопитель", power: "Блок питания",
@@ -171,7 +172,8 @@ const translations = {
     rentPc: "Choose a computer", noServers: "You do not have any rented computers yet.",
     computersForMining: "AVAILABLE CONFIGURATIONS", pcCatalog: "Computers for rent",
     catalogSubtitle: "Choose a configuration for your needs and budget.",
-    filterPcs: "Filter computers", budgetPcs: "Budget", advanced: "Advanced",
+    filterPcs: "Filter computers", popular: "Popular", popularBadge: "Popular",
+    budgetPcs: "Budget", advanced: "Advanced",
     catalogNotice: "Pay with a TON wallet in Telegram or use your in-app balance. Rentals last 30 days.",
     rent: "Rent", dailyProfit: "Estimated profitability", profitabilityUnavailable: "No data",
     perDay: "per day", monthly: "per month", gpu: "Graphics card", cpu: "Processor", ram: "RAM", storage: "Storage", power: "Power supply",
@@ -289,7 +291,8 @@ const translations = {
     rentPc: "Обрати комп'ютер", noServers: "У вас поки немає орендованих комп'ютерів.",
     computersForMining: "ДОСТУПНІ КОНФІГУРАЦІЇ", pcCatalog: "Комп'ютери для оренди",
     catalogSubtitle: "Оберіть конфігурацію для своїх завдань і бюджету.",
-    filterPcs: "Фільтр комп'ютерів", budgetPcs: "Бюджетні", advanced: "Просунуті",
+    filterPcs: "Фільтр комп'ютерів", popular: "Популярні", popularBadge: "Популярний",
+    budgetPcs: "Бюджетні", advanced: "Просунуті",
     catalogNotice: "Оплатіть TON-гаманцем через Telegram або внутрішнім балансом. Оренда триває 30 днів.",
     rent: "Орендувати", dailyProfit: "Орієнтовна прибутковість", profitabilityUnavailable: "Немає даних",
     perDay: "на день", monthly: "на місяць", gpu: "Відеокарта", cpu: "Процесор", ram: "ОЗП", storage: "Накопичувач", power: "Блок живлення",
@@ -972,7 +975,9 @@ function applyLanguage(language) {
   const agreementLink = document.querySelector("#consent-agreement-link");
   if (agreementLink) agreementLink.href = `./terms.html?lang=${encodeURIComponent(language)}`;
   document.querySelectorAll(".filter-chip").forEach((chip) => {
-    chip.classList.toggle("selected", chip.dataset.filter === activeFilter);
+    const selected = chip.dataset.filter === activeFilter;
+    chip.classList.toggle("selected", selected);
+    chip.setAttribute("aria-pressed", String(selected));
   });
   renderServers(activeFilter);
   if (loadedRentals.length) renderRentals(loadedRentals);
@@ -1165,7 +1170,8 @@ function renderServers(filter = "all") {
   const list = document.querySelector("#catalog-list");
   const available = [...computers, ...customComputers]
     .filter((computer) => !archivedComputerIds.has(computer.id))
-    .filter((computer) => filter === "all" || computer.filter === filter);
+    .filter((computer) => filter === "all"
+      || (filter === "popular" ? computer.popular === true : computer.filter === filter));
   list.replaceChildren(...available.map((server) => {
     const color = escapeHtml(server.color);
     const id = escapeHtml(server.id);
@@ -1183,7 +1189,10 @@ function renderServers(filter = "all") {
         <div class="machine"><span class="machine-light"></span><span class="machine-light"></span><span class="machine-light"></span></div>
       </div>
       <div class="catalog-body">
-        <span class="catalog-type">${server.filter === "budget" ? t("budgetPcs") : t("advanced")}</span>
+        <div class="catalog-tags">
+          <span class="catalog-type">${server.filter === "budget" ? t("budgetPcs") : t("advanced")}</span>
+          ${server.popular === true ? `<span class="catalog-type popular-tag">${t("popularBadge")}</span>` : ""}
+        </div>
         <h3>${t("gpuPcPrefix")} ${model}</h3>
         <p class="catalog-desc">${description}</p>
         <div class="catalog-specs">
@@ -1235,7 +1244,9 @@ document.addEventListener("click", (event) => {
   if (filterButton) {
     activeFilter = filterButton.dataset.filter;
     document.querySelectorAll(".filter-chip").forEach((chip) => {
-      chip.classList.toggle("selected", chip.dataset.filter === activeFilter);
+      const selected = chip.dataset.filter === activeFilter;
+      chip.classList.toggle("selected", selected);
+      chip.setAttribute("aria-pressed", String(selected));
     });
     renderServers(activeFilter);
     return;
