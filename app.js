@@ -62,6 +62,10 @@ const translations = {
     clearCatalogFilters: "Сбросить фильтры",
     addFavorite: "Добавить в избранное", removeFavorite: "Убрать из избранного",
     favoritesSaveError: "Не удалось сохранить избранное на этом устройстве.",
+    availablePromos: "Доступные промокоды", promoOffers: "ВЫГОДНЫЕ ПРЕДЛОЖЕНИЯ",
+    promoDiscountPercent: "Скидка {value}%", promoDiscountFixed: "Скидка {value} TON",
+    promoBonus: "Бонус {value} TON", promoUseCode: "Использовать",
+    promoNoOffers: "Сейчас нет доступных промокодов",
     rentalDuration: "Срок аренды", durationOneMonth: "1 месяц",
     durationThreeMonths: "3 месяца", durationSixMonths: "6 месяцев", durationYear: "12 месяцев",
     durationMonths: "мес.",
@@ -201,6 +205,10 @@ const translations = {
     clearCatalogFilters: "Clear filters",
     addFavorite: "Add to favorites", removeFavorite: "Remove from favorites",
     favoritesSaveError: "Could not save favorites on this device.",
+    availablePromos: "Available promo codes", promoOffers: "SPECIAL OFFERS",
+    promoDiscountPercent: "{value}% discount", promoDiscountFixed: "{value} TON discount",
+    promoBonus: "{value} TON bonus", promoUseCode: "Use",
+    promoNoOffers: "There are no available promo codes right now",
     rentalDuration: "Rental duration", durationOneMonth: "1 month",
     durationThreeMonths: "3 months", durationSixMonths: "6 months", durationYear: "12 months",
     durationMonths: "months",
@@ -339,6 +347,10 @@ const translations = {
     clearCatalogFilters: "Скинути фільтри",
     addFavorite: "Додати до обраного", removeFavorite: "Вилучити з обраного",
     favoritesSaveError: "Не вдалося зберегти обране на цьому пристрої.",
+    availablePromos: "Доступні промокоди", promoOffers: "ВИГІДНІ ПРОПОЗИЦІЇ",
+    promoDiscountPercent: "Знижка {value}%", promoDiscountFixed: "Знижка {value} TON",
+    promoBonus: "Бонус {value} TON", promoUseCode: "Використати",
+    promoNoOffers: "Зараз немає доступних промокодів",
     rentalDuration: "Строк оренди", durationOneMonth: "1 місяць",
     durationThreeMonths: "3 місяці", durationSixMonths: "6 місяців", durationYear: "12 місяців",
     durationMonths: "міс.",
@@ -723,6 +735,46 @@ function renderWithdrawalHistory(withdrawals) {
     info.textContent = `${withdrawalStatusText(withdrawal.status)} · ${formatRentalDate(withdrawal.created_at)}`;
     row.append(amount, info);
     list.append(row);
+  }
+}
+
+async function refreshAvailablePromos() {
+  const { promos } = await apiRequest("/api/promos");
+  if (!Array.isArray(promos)) throw new Error("Promo list response is invalid.");
+  const section = document.querySelector("#available-promos");
+  const list = document.querySelector("#available-promos-list");
+  list.replaceChildren();
+  section.hidden = false;
+  if (promos.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "available-promos-empty";
+    empty.textContent = t("promoNoOffers");
+    list.append(empty);
+    return;
+  }
+  for (const promo of promos) {
+    const card = document.createElement("article");
+    card.className = "available-promo-card";
+    const code = document.createElement("strong");
+    code.textContent = promo.code;
+    const discount = document.createElement("span");
+    discount.textContent = promo.discountType === "percent"
+      ? t("promoDiscountPercent", { value: promo.discountValue })
+      : t("promoDiscountFixed", { value: formatNanoTon(promo.discountValue) });
+    const details = [discount];
+    if (BigInt(promo.bonusNano || "0") > 0n) {
+      const bonus = document.createElement("span");
+      bonus.textContent = t("promoBonus", { value: formatNanoTon(promo.bonusNano) });
+      details.push(bonus);
+    }
+    const useButton = document.createElement("button");
+    useButton.type = "button";
+    useButton.className = "outline-button";
+    useButton.dataset.action = "use-promo";
+    useButton.dataset.code = promo.code;
+    useButton.textContent = t("promoUseCode");
+    card.append(code, ...details, useButton);
+    list.append(card);
   }
 }
 
@@ -1306,6 +1358,9 @@ async function loadAuthenticatedAppData() {
     refreshHistory().catch((error) => {
       showToast(t("rentalFetchError", { error: error.message }));
     }),
+    refreshAvailablePromos().catch((error) => {
+      showToast(error.message);
+    }),
   ]);
 }
 
@@ -1569,6 +1624,21 @@ document.addEventListener("click", (event) => {
     });
     renderServers(activeFilter);
     document.querySelector("#catalog-search").focus();
+    return;
+  }
+  if (action === "use-promo") {
+    const code = actionButton.dataset.code;
+    if (activeModal === "payment-choice") {
+      document.querySelector("#promo-code").value = code;
+      if (pendingCheckout) void applyPromoCode(pendingCheckout.computer);
+    } else {
+      navigate("servers");
+      document.querySelector("#catalog-search").blur();
+      try {
+        void navigator.clipboard?.writeText(code);
+      } catch {}
+      showToast(`${t("promoCode")}: ${code}`);
+    }
     return;
   }
   if (action === "toggle-comparison") {

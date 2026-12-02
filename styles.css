@@ -224,6 +224,16 @@ h2 { margin: 0; font: 650 18px/1.3 Manrope, sans-serif; letter-spacing: -.35px; 
 .comparison-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: -4px 0 14px; padding: 9px 10px; border: 1px solid #5c4a73; border-radius: 10px; background: #211a2c; color: #d7c7ef; font-size: 10px; }
 .comparison-bar[hidden] { display: none; }
 .comparison-bar .outline-button { min-height: 32px; padding: 0 10px; }
+.available-promos { margin: 0 0 14px; padding: 13px; border: 1px solid #45634f; border-radius: 14px; background: radial-gradient(ellipse at 100% 0, #91df9a1c, transparent 45%), linear-gradient(145deg, #18231d, #11191d); }
+.available-promos[hidden] { display: none; }
+.available-promos-heading { margin-bottom: 9px; }
+.available-promos-heading h2 { margin: 3px 0 0; font-size: 16px; }
+.available-promos-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.available-promo-card { display: grid; grid-template-columns: minmax(84px, 1fr) auto; align-items: center; gap: 5px 8px; min-height: 62px; padding: 9px; border: 1px solid #3b5948; border-radius: 10px; background: #131e19; }
+.available-promo-card strong { grid-row: 1 / span 2; color: #dfffb3; font: 800 12px Manrope, sans-serif; letter-spacing: .5px; }
+.available-promo-card span { color: #a7bdb0; font-size: 9px; }
+.available-promo-card .outline-button { grid-column: 2; grid-row: 1 / span 2; min-height: 32px; padding: 0 9px; font-size: 9px; }
+.available-promos-empty { grid-column: 1 / -1; margin: 0; color: #99a9a1; font-size: 10px; }
 .catalog-card-actions { display: flex; align-items: center; gap: 6px; }
 .compare-toggle { min-height: 33px; padding: 0 8px; border: 1px solid #4a4258; border-radius: 8px; background: #171922; color: #b5a8c9; font-size: 9px; }
 .compare-toggle.is-selected { border-color: #b18add; background: #30233e; color: #dfc8ff; }
@@ -473,6 +483,7 @@ h2 { margin: 0; font: 650 18px/1.3 Manrope, sans-serif; letter-spacing: -.35px; 
   .catalog-sort select { padding-right: 7px; padding-left: 9px; font-size: 9px; }
   .checkout-options { grid-template-columns: 1fr; }
   .comparison-grid { grid-template-columns: 1fr; max-height: 55vh; overflow-y: auto; }
+  .available-promos-list { grid-template-columns: 1fr; }
   .admin-promo-card { grid-template-columns: 1fr; }
   .filter-row { padding-bottom: 3px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
   .filter-row::-webkit-scrollbar { display: none; }

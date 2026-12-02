@@ -1169,6 +1169,39 @@ async function handleApi(request, env, origin) {
     return json({ ok: true }, 200, origin);
   }
 
+  if (path === "/api/promos" && request.method === "GET") {
+    const user = await authenticateTelegram(request, env);
+    await requireCurrentConsent(user, env);
+    const now = Math.floor(Date.now() / 1000);
+    const { results } = await env.DB.prepare(
+      `SELECT code, discount_type, discount_value, bonus_nano,
+              max_uses, used_count, expires_at
+         FROM promo_codes
+        WHERE active = 1
+          AND (starts_at IS NULL OR starts_at <= ?)
+          AND (expires_at IS NULL OR expires_at > ?)
+          AND (max_uses IS NULL OR used_count < max_uses)
+          AND NOT EXISTS (
+            SELECT 1 FROM promo_redemptions
+             WHERE promo_redemptions.code = promo_codes.code
+               AND promo_redemptions.telegram_user_id = ?
+          )
+        ORDER BY created_at DESC
+        LIMIT 20`,
+    ).bind(now, now, user.id).all();
+    return json({
+      promos: results.map((promo) => ({
+        code: promo.code,
+        discountType: promo.discount_type,
+        discountValue: promo.discount_type === "percent"
+          ? promo.discount_value
+          : promo.discount_value,
+        bonusNano: promo.bonus_nano,
+        expiresAt: promo.expires_at,
+      })),
+    }, 200, origin);
+  }
+
   if (path === "/api/promo/validate" && request.method === "POST") {
     const user = await authenticateTelegram(request, env);
     await requireCurrentConsent(user, env);
