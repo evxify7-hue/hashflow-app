@@ -62,6 +62,16 @@ const translations = {
     clearCatalogFilters: "Сбросить фильтры",
     addFavorite: "Добавить в избранное", removeFavorite: "Убрать из избранного",
     favoritesSaveError: "Не удалось сохранить избранное на этом устройстве.",
+    rentalDuration: "Срок аренды", durationOneMonth: "1 месяц",
+    durationThreeMonths: "3 месяца", durationSixMonths: "6 месяцев", durationYear: "12 месяцев",
+    durationMonths: "мес.",
+    promoCode: "Промокод", applyPromo: "Применить", promoApplied: "Промокод применён",
+    promoCodeInvalid: "Промокод недействителен.",
+    checkoutTotal: "Итого: {amount} TON", compare: "Сравнить", compareTitle: "Сравнение конфигураций",
+    clearComparison: "Очистить сравнение", compareLimit: "Можно сравнить до 3 конфигураций",
+    rentalHistory: "История аренд", rentalHistoryEmpty: "История аренд пока пуста",
+    notifications: "Уведомления", notificationExpiry: "Напоминать об окончании аренды",
+    settingsSaved: "Настройки сохранены",
     budgetPcs: "Бюджетные", advanced: "Продвинутые",
     catalogNotice: "Оплатите TON-кошельком через Telegram или внутренним балансом. Аренда длится 30 дней.",
     rent: "Арендовать", dailyProfit: "Оценочная доходность", profitabilityUnavailable: "Нет данных",
@@ -191,6 +201,16 @@ const translations = {
     clearCatalogFilters: "Clear filters",
     addFavorite: "Add to favorites", removeFavorite: "Remove from favorites",
     favoritesSaveError: "Could not save favorites on this device.",
+    rentalDuration: "Rental duration", durationOneMonth: "1 month",
+    durationThreeMonths: "3 months", durationSixMonths: "6 months", durationYear: "12 months",
+    durationMonths: "months",
+    promoCode: "Promo code", applyPromo: "Apply", promoApplied: "Promo code applied",
+    promoCodeInvalid: "Promo code is invalid.",
+    checkoutTotal: "Total: {amount} TON", compare: "Compare", compareTitle: "Compare configurations",
+    clearComparison: "Clear comparison", compareLimit: "Compare up to 3 configurations",
+    rentalHistory: "Rental history", rentalHistoryEmpty: "Rental history is empty",
+    notifications: "Notifications", notificationExpiry: "Remind before rental expiry",
+    settingsSaved: "Settings saved",
     budgetPcs: "Budget", advanced: "Advanced",
     catalogNotice: "Pay with a TON wallet in Telegram or use your in-app balance. Rentals last 30 days.",
     rent: "Rent", dailyProfit: "Estimated profitability", profitabilityUnavailable: "No data",
@@ -319,6 +339,16 @@ const translations = {
     clearCatalogFilters: "Скинути фільтри",
     addFavorite: "Додати до обраного", removeFavorite: "Вилучити з обраного",
     favoritesSaveError: "Не вдалося зберегти обране на цьому пристрої.",
+    rentalDuration: "Строк оренди", durationOneMonth: "1 місяць",
+    durationThreeMonths: "3 місяці", durationSixMonths: "6 місяців", durationYear: "12 місяців",
+    durationMonths: "міс.",
+    promoCode: "Промокод", applyPromo: "Застосувати", promoApplied: "Промокод застосовано",
+    promoCodeInvalid: "Промокод недійсний.",
+    checkoutTotal: "Разом: {amount} TON", compare: "Порівняти", compareTitle: "Порівняння конфігурацій",
+    clearComparison: "Очистити порівняння", compareLimit: "Можна порівняти до 3 конфігурацій",
+    rentalHistory: "Історія оренд", rentalHistoryEmpty: "Історія оренд ще порожня",
+    notifications: "Сповіщення", notificationExpiry: "Нагадувати про завершення оренди",
+    settingsSaved: "Налаштування збережено",
     budgetPcs: "Бюджетні", advanced: "Просунуті",
     catalogNotice: "Оплатіть TON-гаманцем через Telegram або внутрішнім балансом. Оренда триває 30 днів.",
     rent: "Орендувати", dailyProfit: "Орієнтовна прибутковість", profitabilityUnavailable: "Немає даних",
@@ -395,6 +425,9 @@ let currentLanguage = "ru";
 let activeFilter = "all";
 let activeSort = "recommended";
 let favoriteComputerIds = loadFavoriteComputerIds();
+let comparisonComputerIds = new Set();
+let pendingPromoCode = "";
+let pendingDiscountNano = 0n;
 let currentTermsVersion = null;
 let consentInProgress = false;
 let activeModal = null;
@@ -693,6 +726,30 @@ function renderWithdrawalHistory(withdrawals) {
   }
 }
 
+async function refreshHistory() {
+  const { orders } = await apiRequest("/api/history");
+  if (!Array.isArray(orders)) throw new Error("History response is invalid.");
+  const section = document.querySelector("#rental-history");
+  const list = document.querySelector("#rental-history-list");
+  list.replaceChildren();
+  section.hidden = orders.length === 0;
+  for (const order of orders) {
+    const computer = [...computers, ...customComputers]
+      .find((item) => item.id === order.computer_id);
+    if (!computer) continue;
+    const row = document.createElement("article");
+    row.className = "rental-history-row";
+    const name = document.createElement("strong");
+    name.textContent = `${t("gpuPcPrefix")} ${computer.model}`;
+    const details = document.createElement("span");
+    const months = order.duration_months || 1;
+    details.textContent = `${months} ${t("durationMonths")} · ${formatNanoTon(order.amount_nano)} TON · ${formatRentalDate(order.created_at)}`;
+    row.append(name, details);
+    list.append(row);
+  }
+  if (orders.length > 0 && list.childElementCount === 0) section.hidden = true;
+}
+
 async function refreshWithdrawals() {
   const { withdrawals } = await apiRequest("/api/withdrawals");
   if (!Array.isArray(withdrawals)) throw new Error("Withdrawal response is invalid.");
@@ -860,9 +917,11 @@ async function startRentalCheckout(computer, button, paymentMethod) {
       "₮",
     );
     if (paymentMethod === "balance") {
+      const durationMonths = Number(document.querySelector("#rental-duration")?.value || 1);
+      const promoCode = document.querySelector("#promo-code")?.value.trim().toUpperCase() || "";
       const order = await apiRequest("/api/orders", {
         method: "POST",
-        body: { computerId: computer.id, paymentMethod },
+        body: { computerId: computer.id, paymentMethod, durationMonths, promoCode },
       });
       if (order.status !== "paid" || !order.rental?.id) {
         throw new Error("Backend returned incomplete balance-payment details.");
@@ -894,7 +953,9 @@ async function startRentalCheckout(computer, button, paymentMethod) {
     document.querySelector("#modal-text").textContent = t("orderPreparing");
     const order = await apiRequest("/api/orders", {
       method: "POST",
-      body: { computerId: computer.id, paymentMethod },
+      body: { computerId: computer.id, paymentMethod,
+        durationMonths: Number(document.querySelector("#rental-duration")?.value || 1),
+        promoCode: document.querySelector("#promo-code")?.value.trim().toUpperCase() || "" },
     });
     if (!order.id || !order.amountNano || !order.recipient || !order.network) {
       throw new Error("Backend returned incomplete payment details.");
@@ -955,6 +1016,12 @@ function showPaymentChoice(computer, button) {
     return;
   }
   pendingCheckout = { computer, button };
+  document.querySelector("#rental-duration").value = "1";
+  document.querySelector("#promo-code").value = "";
+  pendingPromoCode = "";
+  pendingDiscountNano = 0n;
+  document.querySelector("#checkout-promo-status").textContent = "";
+  updateCheckoutTotal(computer);
   showModal(
     t("paymentChoiceTitle"),
     t("paymentChoiceText", {
@@ -967,6 +1034,55 @@ function showPaymentChoice(computer, button) {
   document.querySelector("#withdrawal-confirm").hidden = true;
   document.querySelector("#payment-choice").hidden = false;
   document.querySelector("#payment-wallet").focus();
+}
+
+function updateCheckoutTotal(computer) {
+  const duration = Number(document.querySelector("#rental-duration").value || 1);
+  const monthlyNano = BigInt(toNanoTon(computer.price));
+  const originalNano = monthlyNano * BigInt(duration);
+  let discountNano = 0n;
+  if (pendingDiscountNano > 0n) {
+    discountNano = pendingDiscountNano;
+  }
+  const totalNano = originalNano - (discountNano > originalNano ? originalNano : discountNano);
+  document.querySelector("#checkout-total").textContent = t("checkoutTotal", {
+    amount: formatNanoTon(totalNano.toString()),
+  });
+}
+
+function toNanoTon(value) {
+  const [whole, fraction = ""] = String(value).split(".");
+  return (BigInt(whole) * 1_000_000_000n + BigInt(fraction.padEnd(9, "0"))).toString();
+}
+
+async function applyPromoCode(computer) {
+  const input = document.querySelector("#promo-code");
+  const status = document.querySelector("#checkout-promo-status");
+  const code = input.value.trim().toUpperCase();
+  if (!code) return;
+  status.textContent = "…";
+  try {
+    const response = await apiRequest("/api/promo/validate", {
+      method: "POST",
+      body: { code },
+    });
+    if (!response.valid) throw new Error(t("promoCodeInvalid"));
+    pendingPromoCode = code;
+    const duration = Number(document.querySelector("#rental-duration").value || 1);
+    const originalNano = BigInt(toNanoTon(computer.price)) * BigInt(duration);
+    if (response.discountType === "percent") {
+      pendingDiscountNano = originalNano * BigInt(response.discountValue) / 100n;
+    } else {
+      pendingDiscountNano = BigInt(response.discountValue);
+    }
+    status.textContent = t("promoApplied");
+    updateCheckoutTotal(computer);
+  } catch (error) {
+    pendingPromoCode = "";
+    pendingDiscountNano = 0n;
+    status.textContent = error instanceof Error ? error.message : "Promo code is invalid.";
+    updateCheckoutTotal(computer);
+  }
 }
 
 function formatSpec(spec) {
@@ -1187,6 +1303,9 @@ async function loadAuthenticatedAppData() {
     refreshWithdrawals().catch((error) => {
       showToast(t("withdrawalFetchError", { error: error.message }));
     }),
+    refreshHistory().catch((error) => {
+      showToast(t("rentalFetchError", { error: error.message }));
+    }),
   ]);
 }
 
@@ -1212,6 +1331,37 @@ function navigate(tab) {
   });
   document.querySelector("#main-content").focus({ preventScroll: true });
   window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function updateComparisonBar() {
+  const bar = document.querySelector("#comparison-bar");
+  const summary = document.querySelector("#comparison-summary");
+  if (!bar || !summary) return;
+  bar.hidden = comparisonComputerIds.size === 0;
+  summary.textContent = `${comparisonComputerIds.size}/3`;
+}
+
+function openComparisonModal() {
+  const selected = [...computers, ...customComputers]
+    .filter((computer) => comparisonComputerIds.has(computer.id));
+  if (selected.length < 2) {
+    showToast(t("compareLimit"));
+    return;
+  }
+  const rows = selected.map((computer) => `
+    <article class="comparison-card">
+      <h3>${escapeHtml(computer.model)}</h3>
+      <p><strong>${escapeHtml(computer.price)} TON</strong> ${escapeHtml(t("monthly"))}</p>
+      <dl>
+        <div><dt>${escapeHtml(t("gpu"))}</dt><dd>${escapeHtml(formatSpec(computer.gpu))}</dd></div>
+        <div><dt>${escapeHtml(t("cpu"))}</dt><dd>${escapeHtml(computer.cpu)}</dd></div>
+        <div><dt>${escapeHtml(t("ram"))}</dt><dd>${escapeHtml(formatSpec(computer.ram))}</dd></div>
+        <div><dt>${escapeHtml(t("storage"))}</dt><dd>${escapeHtml(formatSpec(computer.storage))}</dd></div>
+        <div><dt>${escapeHtml(t("power"))}</dt><dd>${escapeHtml(formatSpec(computer.power))}</dd></div>
+      </dl>
+    </article>`).join("");
+  showModal(t("compareTitle"), "", "⇄");
+  document.querySelector("#modal-text").innerHTML = `<div class="comparison-grid">${rows}</div>`;
 }
 
 function escapeHtml(value) {
@@ -1308,7 +1458,10 @@ function renderServers(filter = "all") {
         </div>
         <div class="catalog-price-row">
           <span class="catalog-price">${price} <small>TON ${t("monthly")}</small></span>
-          <button class="primary-button rent-button" data-action="rent" data-server="${id}">${t("rent")}</button>
+          <span class="catalog-card-actions">
+            <button class="compare-toggle${comparisonComputerIds.has(server.id) ? " is-selected" : ""}" data-action="toggle-comparison" data-server="${id}" aria-pressed="${comparisonComputerIds.has(server.id)}">${t("compare")}</button>
+            <button class="primary-button rent-button" data-action="rent" data-server="${id}">${t("rent")}</button>
+          </span>
         </div>
       </div>`;
     return card;
@@ -1333,6 +1486,29 @@ document.querySelector("#language-select").addEventListener("change", (event) =>
   applyLanguage(event.target.value);
 });
 
+function loadNotificationSettings() {
+  try {
+    document.querySelector("#setting-notifications").checked =
+      localStorage.getItem("hashflow-notifications") !== "off";
+    document.querySelector("#setting-daily-report").checked =
+      localStorage.getItem("hashflow-daily-report") === "on";
+  } catch (error) {
+    console.warn("Could not load notification settings.", error);
+  }
+}
+
+function saveNotificationSetting(id, storageKey) {
+  const input = document.querySelector(`#${id}`);
+  input?.addEventListener("change", () => {
+    try {
+      localStorage.setItem(storageKey, input.checked ? "on" : "off");
+      showToast(t("settingsSaved"));
+    } catch (error) {
+      console.warn("Could not save notification settings.", error);
+    }
+  });
+}
+
 document.querySelector("#catalog-search").addEventListener("input", () => {
   renderServers(activeFilter);
 });
@@ -1340,6 +1516,14 @@ document.querySelector("#catalog-search").addEventListener("input", () => {
 document.querySelector("#catalog-sort").addEventListener("change", (event) => {
   activeSort = event.target.value;
   renderServers(activeFilter);
+});
+
+document.querySelector("#rental-duration").addEventListener("change", () => {
+  if (pendingCheckout) updateCheckoutTotal(pendingCheckout.computer);
+});
+
+document.querySelector("#promo-apply").addEventListener("click", () => {
+  if (pendingCheckout) void applyPromoCode(pendingCheckout.computer);
 });
 
 document.addEventListener("click", (event) => {
@@ -1385,6 +1569,22 @@ document.addEventListener("click", (event) => {
     });
     renderServers(activeFilter);
     document.querySelector("#catalog-search").focus();
+    return;
+  }
+  if (action === "toggle-comparison") {
+    const computerId = actionButton.dataset.server;
+    if (comparisonComputerIds.has(computerId)) comparisonComputerIds.delete(computerId);
+    else if (comparisonComputerIds.size < 3) comparisonComputerIds.add(computerId);
+    else {
+      showToast(t("compareLimit"));
+      return;
+    }
+    updateComparisonBar();
+    renderServers(activeFilter);
+    return;
+  }
+  if (action === "open-comparison") {
+    openComparisonModal();
     return;
   }
   if (action === "close-modal") closeModal();
@@ -1520,6 +1720,9 @@ try {
   console.warn("Could not read the selected language.", error);
 }
 applyLanguage(initialLanguage);
+loadNotificationSettings();
+saveNotificationSetting("setting-notifications", "hashflow-notifications");
+saveNotificationSetting("setting-daily-report", "hashflow-daily-report");
 
 if (window.Telegram?.WebApp) {
   window.Telegram.WebApp.ready();

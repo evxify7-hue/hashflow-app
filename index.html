@@ -188,6 +188,11 @@
             </article>
           </div>
 
+          <section class="rental-history" id="rental-history" aria-labelledby="rental-history-title" hidden>
+            <div class="section-heading"><h2 id="rental-history-title" data-i18n="rentalHistory">История аренд</h2></div>
+            <div class="rental-history-list" id="rental-history-list"></div>
+          </section>
+
           <div class="section-heading section-heading-spaced">
             <div>
               <p class="eyebrow" data-i18n="monitoring">МОНИТОРИНГ</p>
@@ -234,6 +239,10 @@
             </label>
           </div>
           <p class="catalog-result-count" id="catalog-result-count" role="status" aria-live="polite"></p>
+          <div class="comparison-bar" id="comparison-bar" hidden>
+            <span id="comparison-summary"></span>
+            <button class="outline-button" type="button" data-action="open-comparison" data-i18n="compare">Сравнить</button>
+          </div>
           <div class="notice">
             <span class="notice-icon" aria-hidden="true">i</span>
             <p data-i18n="catalogNotice">Оплата доступна через TON Connect в Telegram. Аренда длится 30 дней.</p>
@@ -303,11 +312,11 @@
           <div class="settings-list">
             <label class="setting-row">
               <span class="setting-icon">◉</span><span><strong data-i18n="notifications">Уведомления</strong><small data-i18n="serverAndEarnings">Статус компьютеров и начисления</small></span>
-              <input class="toggle-input" type="checkbox" checked aria-label="Уведомления" data-i18n-aria="notifications" />
+              <input class="toggle-input" id="setting-notifications" type="checkbox" checked aria-label="Уведомления" data-i18n-aria="notifications" />
             </label>
             <label class="setting-row">
               <span class="setting-icon">⌁</span><span><strong data-i18n="dailyReport">Ежедневный отчёт</strong><small data-i18n="dailySummary">Сводка работы за день</small></span>
-              <input class="toggle-input" type="checkbox" aria-label="Ежедневный отчёт" data-i18n-aria="dailyReport" />
+              <input class="toggle-input" id="setting-daily-report" type="checkbox" aria-label="Ежедневный отчёт" data-i18n-aria="dailyReport" />
             </label>
             <button class="setting-row setting-button" data-action="wallet">
               <span class="setting-icon">₮</span><span><strong data-i18n="tonWallet">TON-кошелёк</strong><small data-i18n="walletNotConnected">Платежи пока не подключены</small></span><span class="setting-arrow">→</span>
@@ -352,6 +361,26 @@
         <p id="modal-text">Действие недоступно.</p>
         <a class="primary-button wide-button modal-channel-link" id="modal-channel-link" href="https://t.me/HashFlow_chanel" target="_blank" rel="noopener noreferrer" data-i18n="channelAnnouncementLink" hidden>Открыть Telegram-канал</a>
         <div class="payment-choice" id="payment-choice" hidden>
+          <div class="checkout-options">
+            <label class="form-field">
+              <span data-i18n="rentalDuration">Срок аренды</span>
+              <select id="rental-duration">
+                <option value="1" data-i18n="durationOneMonth">1 месяц</option>
+                <option value="3" data-i18n="durationThreeMonths">3 месяца</option>
+                <option value="6" data-i18n="durationSixMonths">6 месяцев</option>
+                <option value="12" data-i18n="durationYear">12 месяцев</option>
+              </select>
+            </label>
+            <label class="form-field">
+              <span data-i18n="promoCode">Промокод</span>
+              <span class="promo-code-row">
+                <input id="promo-code" type="text" maxlength="32" autocomplete="off" placeholder="HASHFLOW" />
+                <button type="button" class="outline-button" id="promo-apply" data-i18n="applyPromo">Применить</button>
+              </span>
+            </label>
+          </div>
+          <p class="checkout-total" id="checkout-total"></p>
+          <p class="checkout-promo-status" id="checkout-promo-status" role="status"></p>
           <button class="primary-button wide-button" id="payment-wallet" data-action="pay-wallet" data-i18n="payWithWallet">Оплатить TON-кошельком</button>
           <button class="outline-button wide-button" id="payment-balance" data-action="pay-balance" data-i18n="payFromBalance">Оплатить с баланса</button>
         </div>

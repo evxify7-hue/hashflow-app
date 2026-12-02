@@ -32,6 +32,10 @@ The static frontend is hosted at `https://evxify7-hue.github.io/hashflow-app/`. 
 
 The app does not connect to physical PCs or GPU infrastructure, provision machine access, or calculate or verify each computer's profitability. Displayed daily profitability is entered manually; the dashboard only sums these estimates and projects them over active rental periods. The administrator must fulfill each rental separately. TON transfers are irreversible; test the flow with testnet before enabling mainnet payments.
 
+## Feature suite migrations
+
+Before enabling multi-month rentals or promo codes on an existing deployment, apply `backend/migration-feature-suite.sql` to the D1 database. The migration adds rental duration fields, promo code storage and promo redemption history.
+
 ## Deploy the backend
 
 The backend is in `backend/`. It uses Cloudflare Workers and D1. Cloudflare offers free usage quotas, but check current limits and the Toncenter API plan before accepting payments.

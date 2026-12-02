@@ -10,6 +10,10 @@ CREATE TABLE IF NOT EXISTS orders (
   paid_at INTEGER,
   transaction_hash TEXT UNIQUE,
   payment_method TEXT NOT NULL DEFAULT 'ton' CHECK (payment_method IN ('ton', 'balance'))
+  , duration_months INTEGER NOT NULL DEFAULT 1
+  , original_amount_nano TEXT
+  , discount_amount_nano TEXT NOT NULL DEFAULT '0'
+  , promo_code TEXT
 );
 
 CREATE INDEX IF NOT EXISTS orders_user_status_idx
@@ -28,6 +32,8 @@ CREATE TABLE IF NOT EXISTS rentals (
   provisioning_status TEXT NOT NULL CHECK (
     provisioning_status IN ('waiting_admin', 'ready')
   )
+  , duration_months INTEGER NOT NULL DEFAULT 1
+  , renewal_count INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE INDEX IF NOT EXISTS rentals_user_end_idx
@@ -217,6 +223,36 @@ BEGIN
          balance_nano, NEW.updated_at
     FROM users WHERE telegram_user_id = NEW.telegram_user_id;
 END;
+
+CREATE TABLE IF NOT EXISTS promo_codes (
+  code TEXT PRIMARY KEY,
+  discount_type TEXT NOT NULL CHECK (discount_type IN ('percent', 'fixed')),
+  discount_value TEXT NOT NULL,
+  bonus_nano TEXT NOT NULL DEFAULT '0',
+  max_uses INTEGER,
+  used_count INTEGER NOT NULL DEFAULT 0,
+  active INTEGER NOT NULL DEFAULT 1,
+  starts_at INTEGER,
+  expires_at INTEGER,
+  created_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS promo_codes_active_expires_idx
+  ON promo_codes (active, expires_at);
+
+CREATE TABLE IF NOT EXISTS promo_redemptions (
+  id TEXT PRIMARY KEY,
+  code TEXT NOT NULL,
+  telegram_user_id TEXT NOT NULL,
+  order_id TEXT,
+  discount_amount_nano TEXT NOT NULL DEFAULT '0',
+  bonus_nano TEXT NOT NULL DEFAULT '0',
+  created_at INTEGER NOT NULL,
+  UNIQUE(code, telegram_user_id)
+);
+
+CREATE INDEX IF NOT EXISTS promo_redemptions_user_idx
+  ON promo_redemptions (telegram_user_id, created_at DESC);
 
 CREATE TRIGGER IF NOT EXISTS withdrawals_validate_status_transition
 BEFORE UPDATE OF status ON withdrawals

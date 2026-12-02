@@ -40,6 +40,7 @@
             <button type="button" class="admin-nav-item" data-admin-tab="withdrawals">Заявки на вывод</button>
             <button type="button" class="admin-nav-item" data-admin-tab="users">Пользователи и баланс</button>
             <button type="button" class="admin-nav-item" data-admin-tab="computers">Каталог компьютеров</button>
+            <button type="button" class="admin-nav-item" data-admin-tab="promos">Промокоды и бонусы</button>
             <button type="button" class="admin-nav-item" data-admin-tab="terms">Соглашение</button>
           </nav>
           <section class="admin-page" data-admin-page="dashboard">
@@ -107,6 +108,28 @@
             <button class="secondary-button" id="admin-computer-cancel" type="button" hidden>Отменить редактирование</button>
           </form>
           <div class="admin-computer-list" id="admin-computer-list"></div>
+            </section>
+          </section>
+          <section class="admin-page" data-admin-page="promos" hidden>
+            <section class="admin-section" aria-labelledby="admin-promos-title">
+              <div class="section-heading"><h2 id="admin-promos-title">Промокоды и бонусы</h2></div>
+              <p class="admin-section-note">Создавайте процентные или фиксированные скидки, начисляйте бонус на внутренний баланс и ограничивайте число активаций.</p>
+              <form class="admin-form admin-promo-form" id="admin-promo-form">
+                <label class="form-field"><span>Код</span><input name="code" type="text" maxlength="32" pattern="[A-Za-z0-9_-]{3,32}" placeholder="HASH20" required /></label>
+                <label class="form-field"><span>Тип скидки</span><select name="discountType"><option value="percent">Процент</option><option value="fixed">Фиксированная сумма TON</option></select></label>
+                <label class="form-field"><span>Значение скидки</span><input name="discountValue" type="text" placeholder="20 или 0.5" required /></label>
+                <label class="form-field"><span>Бонус на баланс (TON)</span><input name="bonusTon" type="number" min="0" step="0.000000001" value="0" /></label>
+                <label class="form-field"><span>Лимит активаций</span><input name="maxUses" type="number" min="1" max="1000000" placeholder="Без лимита" /></label>
+                <label class="form-field"><span>Начало действия</span><input name="startsAt" type="datetime-local" /></label>
+                <label class="form-field"><span>Окончание действия</span><input name="expiresAt" type="datetime-local" /></label>
+                <button class="primary-button" type="submit">Создать промокод</button>
+              </form>
+              <div class="admin-promo-list" id="admin-promo-list"></div>
+              <form class="admin-form" id="admin-bonus-form">
+                <label class="form-field"><span>Telegram ID</span><input name="userId" inputmode="numeric" pattern="[0-9]+" required /></label>
+                <label class="form-field"><span>Начислить бонус (TON)</span><input name="bonusTon" type="number" min="0.000000001" step="0.000000001" required /></label>
+                <button class="primary-button" type="submit">Начислить пользователю</button>
+              </form>
             </section>
           </section>
           <section class="admin-page" data-admin-page="terms" hidden>

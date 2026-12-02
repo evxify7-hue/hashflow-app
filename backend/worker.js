@@ -113,6 +113,13 @@ function toNano(ton) {
   return (BigInt(whole) * 1_000_000_000n + BigInt(fraction.padEnd(9, "0"))).toString();
 }
 
+function nanoToTon(value) {
+  const nano = BigInt(String(value));
+  const whole = nano / 1_000_000_000n;
+  const fraction = (nano % 1_000_000_000n).toString().padStart(9, "0").replace(/0+$/, "");
+  return fraction ? `${whole}.${fraction}` : String(whole);
+}
+
 async function accrueRentalProfits(userId, env, now) {
   const { results: rentals } = await env.DB.prepare(
     `SELECT id, computer_id, start_at, end_at
@@ -366,7 +373,7 @@ async function findConfirmedPayment(order, env) {
 async function getRental(orderId, env) {
   return env.DB.prepare(
     `SELECT id, order_id, telegram_user_id, telegram_username, computer_id,
-            start_at, end_at, provisioning_status
+            start_at, end_at, provisioning_status, duration_months, renewal_count
        FROM rentals WHERE order_id = ?`,
   ).bind(orderId).first();
 }
@@ -374,7 +381,8 @@ async function getRental(orderId, env) {
 async function checkOrder(orderId, user, env, origin) {
   const order = await env.DB.prepare(
     `SELECT id, telegram_user_id, computer_id, amount_nano, status, payment_method,
-            created_at, expires_at, paid_at, transaction_hash
+            created_at, expires_at, paid_at, transaction_hash, duration_months,
+            original_amount_nano, discount_amount_nano, promo_code
        FROM orders WHERE id = ? AND telegram_user_id = ?`,
   ).bind(orderId, user.id).first();
   if (!order) return json({ error: "Order not found." }, 404, origin);
@@ -384,7 +392,7 @@ async function checkOrder(orderId, user, env, origin) {
     if (payment) {
       const paidAt = payment.timestamp;
       const rentalId = crypto.randomUUID();
-      await env.DB.batch([
+      const statements = [
         env.DB.prepare(
           `UPDATE orders
               SET status = 'paid', transaction_hash = ?, paid_at = ?
@@ -393,20 +401,57 @@ async function checkOrder(orderId, user, env, origin) {
         env.DB.prepare(
           `INSERT OR IGNORE INTO rentals (
              id, order_id, telegram_user_id, telegram_username, computer_id,
-             start_at, end_at, uptime_tracking_started_at, provisioning_status
+             start_at, end_at, uptime_tracking_started_at, provisioning_status,
+             duration_months
            )
-           SELECT ?, id, telegram_user_id, ?, computer_id, ?, ?, ?, 'waiting_admin'
+           SELECT ?, id, telegram_user_id, ?, computer_id, ?, ?, ?, 'waiting_admin', duration_months
              FROM orders
             WHERE id = ? AND status = 'paid' AND transaction_hash = ?`,
         ).bind(
           rentalId,
           user.username,
           paidAt,
-          paidAt + RENTAL_LIFETIME_SECONDS,
+          paidAt + RENTAL_LIFETIME_SECONDS * (order.duration_months || 1),
           paidAt,
           order.id,
           payment.hash,
         ),
+      ];
+      if (order.promo_code) {
+        const promo = await env.DB.prepare(
+          "SELECT bonus_nano FROM promo_codes WHERE code = ?",
+        ).bind(order.promo_code).first();
+        statements.push(
+          env.DB.prepare(
+            `INSERT OR IGNORE INTO promo_redemptions (
+               id, code, telegram_user_id, order_id, discount_amount_nano,
+               bonus_nano, created_at
+             ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          ).bind(
+            crypto.randomUUID(),
+            order.promo_code,
+            user.id,
+            order.id,
+            order.discount_amount_nano || "0",
+            promo?.bonus_nano || "0",
+            paidAt,
+          ),
+          env.DB.prepare(
+            "UPDATE promo_codes SET used_count = used_count + 1 WHERE code = ?",
+          ).bind(order.promo_code),
+        );
+        if (promo && BigInt(promo.bonus_nano) > 0n) {
+          statements.push(
+            env.DB.prepare(
+              `UPDATE users
+                  SET balance_nano = printf('%d', CAST(balance_nano AS INTEGER) + ?)
+                WHERE telegram_user_id = ?`,
+            ).bind(promo.bonus_nano, user.id),
+          );
+        }
+      }
+      await env.DB.batch([
+        ...statements,
       ]);
       const updatedOrder = await env.DB.prepare(
         "SELECT status, paid_at, transaction_hash FROM orders WHERE id = ?",
@@ -807,6 +852,131 @@ async function handleApi(request, env, origin) {
     }, 200, origin);
   }
 
+  if (path === "/api/admin/promos" && request.method === "GET") {
+    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    const { results } = await env.DB.prepare(
+      `SELECT code, discount_type, discount_value, bonus_nano, max_uses, used_count,
+              active, starts_at, expires_at, created_at
+         FROM promo_codes
+        ORDER BY created_at DESC
+        LIMIT 200`,
+    ).all();
+    return json({ promos: results }, 200, origin);
+  }
+
+  if (path === "/api/admin/promos" && request.method === "POST") {
+    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      return json({ error: "Request body must be valid JSON." }, 400, origin);
+    }
+    const code = typeof body?.code === "string" ? body.code.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "") : "";
+    const discountType = body?.discountType;
+    if (!/^[A-Z0-9_-]{3,32}$/.test(code)) {
+      return json({ error: "Promo code must contain 3–32 letters, digits, hyphens or underscores." }, 400, origin);
+    }
+    if (!["percent", "fixed"].includes(discountType)) {
+      return json({ error: "Choose percent or fixed promo discount." }, 400, origin);
+    }
+    let discountValue;
+    if (discountType === "percent") {
+      const percent = Number(body?.discountValue);
+      if (!Number.isInteger(percent) || percent < 1 || percent > 90) {
+        return json({ error: "Percent discount must be an integer from 1 to 90." }, 400, origin);
+      }
+      discountValue = String(percent);
+    } else {
+      if (!validTonAmount(body?.discountValue, true)) {
+        return json({ error: "Fixed discount must be a valid TON amount." }, 400, origin);
+      }
+      discountValue = toNano(String(body.discountValue));
+    }
+    let bonusNano = "0";
+    if (body?.bonusTon !== undefined && body?.bonusTon !== "") {
+      if (!validTonAmount(body.bonusTon, true)) {
+        return json({ error: "Bonus must be a valid TON amount." }, 400, origin);
+      }
+      bonusNano = toNano(String(body.bonusTon));
+    }
+    const maxUses = body?.maxUses === null || body?.maxUses === ""
+      ? null
+      : Number(body?.maxUses);
+    if (maxUses !== null && (!Number.isInteger(maxUses) || maxUses < 1 || maxUses > 1000000)) {
+      return json({ error: "Maximum uses must be between 1 and 1,000,000." }, 400, origin);
+    }
+    const now = Math.floor(Date.now() / 1000);
+    const startsAt = body?.startsAt ? Math.floor(new Date(body.startsAt).getTime() / 1000) : null;
+    const expiresAt = body?.expiresAt ? Math.floor(new Date(body.expiresAt).getTime() / 1000) : null;
+    if (startsAt !== null && !Number.isFinite(startsAt)) {
+      return json({ error: "Invalid start date." }, 400, origin);
+    }
+    if (expiresAt !== null && (!Number.isFinite(expiresAt) || (startsAt !== null && expiresAt <= startsAt))) {
+      return json({ error: "Invalid expiration date." }, 400, origin);
+    }
+    await env.DB.prepare(
+      `INSERT INTO promo_codes (
+         code, discount_type, discount_value, bonus_nano, max_uses,
+         used_count, active, starts_at, expires_at, created_at
+       ) VALUES (?, ?, ?, ?, ?, 0, 1, ?, ?, ?)`,
+    ).bind(code, discountType, discountValue, bonusNano, maxUses, startsAt, expiresAt, now).run();
+    return json({ ok: true, code }, 201, origin);
+  }
+
+  const promoActionMatch = /^\/api\/admin\/promos\/([A-Z0-9_-]{3,32})\/(activate|deactivate)$/i.exec(path);
+  if (promoActionMatch && request.method === "POST") {
+    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    const active = promoActionMatch[2] === "activate" ? 1 : 0;
+    const result = await env.DB.prepare(
+      "UPDATE promo_codes SET active = ? WHERE code = ?",
+    ).bind(active, promoActionMatch[1].toUpperCase()).run();
+    if (!result.meta?.changes) return json({ error: "Promo code not found." }, 404, origin);
+    return json({ ok: true, active: Boolean(active) }, 200, origin);
+  }
+
+  const userBonusMatch = /^\/api\/admin\/users\/([0-9]{1,20})\/bonus$/.exec(path);
+  if (userBonusMatch && request.method === "POST") {
+    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      return json({ error: "Request body must be valid JSON." }, 400, origin);
+    }
+    if (!validTonAmount(body?.bonusTon, true) || BigInt(toNano(String(body.bonusTon))) <= 0n) {
+      return json({ error: "Bonus must be a positive TON amount." }, 400, origin);
+    }
+    const bonusNano = toNano(String(body.bonusTon));
+    const user = await env.DB.prepare(
+      "SELECT telegram_user_id FROM users WHERE telegram_user_id = ?",
+    ).bind(userBonusMatch[1]).first();
+    if (!user) return json({ error: "Telegram user not found." }, 404, origin);
+    const now = Math.floor(Date.now() / 1000);
+    await env.DB.batch([
+      env.DB.prepare(
+        `UPDATE users
+            SET balance_nano = printf('%d', CAST(balance_nano AS INTEGER) + ?)
+          WHERE telegram_user_id = ?`,
+      ).bind(bonusNano, userBonusMatch[1]),
+      env.DB.prepare(
+        `INSERT INTO balance_events (
+           id, telegram_user_id, previous_balance_nano, new_balance_nano, created_at
+         )
+         SELECT ?, telegram_user_id,
+                printf('%d', CAST(balance_nano AS INTEGER) - ?),
+                balance_nano, ?
+           FROM users WHERE telegram_user_id = ?`,
+      ).bind(
+        crypto.randomUUID(),
+        bonusNano,
+        now,
+        userBonusMatch[1],
+      ),
+    ]);
+    return json({ ok: true, bonusNano }, 200, origin);
+  }
+
   const userBalanceMatch = /^\/api\/admin\/users\/([0-9]{1,20})\/balance$/.exec(path);
   if (userBalanceMatch && request.method === "POST") {
     if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
@@ -999,6 +1169,43 @@ async function handleApi(request, env, origin) {
     return json({ ok: true }, 200, origin);
   }
 
+  if (path === "/api/promo/validate" && request.method === "POST") {
+    const user = await authenticateTelegram(request, env);
+    await requireCurrentConsent(user, env);
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      return json({ error: "Request body must be valid JSON." }, 400, origin);
+    }
+    const code = typeof body?.code === "string" ? body.code.trim().toUpperCase() : "";
+    if (!code) return json({ error: "Enter a promo code." }, 400, origin);
+    const now = Math.floor(Date.now() / 1000);
+    const promo = await env.DB.prepare(
+      `SELECT code, discount_type, discount_value, bonus_nano,
+              max_uses, used_count, active, starts_at, expires_at
+         FROM promo_codes WHERE code = ?`,
+    ).bind(code).first();
+    if (!promo || promo.active !== 1
+      || (promo.starts_at && now < promo.starts_at)
+      || (promo.expires_at && now > promo.expires_at)
+      || (promo.max_uses !== null && promo.used_count >= promo.max_uses)
+      || await env.DB.prepare(
+        "SELECT 1 FROM promo_redemptions WHERE code = ? AND telegram_user_id = ?",
+      ).bind(code, user.id).first()) {
+      return json({ error: "This promo code is invalid or has already been used." }, 400, origin);
+    }
+    return json({
+      valid: true,
+      code,
+      discountType: promo.discount_type,
+      discountValue: promo.discount_type === "percent"
+        ? promo.discount_value
+        : promo.discount_value,
+      bonusNano: promo.bonus_nano,
+    }, 200, origin);
+  }
+
   if (path === "/api/orders" && request.method === "POST") {
     const user = await authenticateTelegram(request, env);
     await requireCurrentConsent(user, env);
@@ -1009,6 +1216,15 @@ async function handleApi(request, env, origin) {
       return json({ error: "Request body must be valid JSON." }, 400, origin);
     }
     const computerId = body?.computerId;
+    const durationMonths = Number.isInteger(body?.durationMonths)
+      ? body.durationMonths
+      : 1;
+    if (![1, 3, 6, 12].includes(durationMonths)) {
+      return json({ error: "Choose a rental duration of 1, 3, 6 or 12 months." }, 400, origin);
+    }
+    const promoCode = typeof body?.promoCode === "string"
+      ? body.promoCode.trim().toUpperCase()
+      : "";
     const paymentMethod = body?.paymentMethod === undefined ? "ton" : body.paymentMethod;
     if (paymentMethod !== "ton" && paymentMethod !== "balance") {
       return json({ error: "Choose TON wallet or app balance as the payment method." }, 400, origin);
@@ -1031,29 +1247,93 @@ async function handleApi(request, env, origin) {
       price = computer?.price_ton;
     }
     if (!price) return json({ error: "Unknown computer selection." }, 400, origin);
-    const amountNano = toNano(price);
+    const monthlyNano = toNano(price);
+    const originalAmountNano = (BigInt(monthlyNano) * BigInt(durationMonths)).toString();
+    let discountAmountNano = "0";
+    let promo = null;
+    if (promoCode) {
+      promo = await env.DB.prepare(
+        `SELECT code, discount_type, discount_value, bonus_nano,
+                max_uses, used_count, active, starts_at, expires_at
+           FROM promo_codes WHERE code = ?`,
+      ).bind(promoCode).first();
+      const now = Math.floor(Date.now() / 1000);
+      if (!promo || promo.active !== 1
+        || (promo.starts_at && now < promo.starts_at)
+        || (promo.expires_at && now > promo.expires_at)
+        || (promo.max_uses !== null && promo.used_count >= promo.max_uses)
+        || await env.DB.prepare(
+          "SELECT 1 FROM promo_redemptions WHERE code = ? AND telegram_user_id = ?",
+        ).bind(promoCode, user.id).first()) {
+        return json({ error: "This promo code is invalid or has already been used." }, 400, origin);
+      }
+      if (promo.discount_type === "percent") {
+        discountAmountNano = (BigInt(originalAmountNano) * BigInt(promo.discount_value)) / 100n;
+      } else {
+        discountAmountNano = promo.discount_value;
+      }
+      if (BigInt(discountAmountNano) > BigInt(originalAmountNano)) {
+        discountAmountNano = originalAmountNano;
+      }
+    }
+    const amountNano = (BigInt(originalAmountNano) - BigInt(discountAmountNano)).toString();
     const now = Math.floor(Date.now() / 1000);
     if (paymentMethod === "balance") {
       const orderId = crypto.randomUUID();
       const rentalId = crypto.randomUUID();
+      const redemptionStatements = [];
+      if (promo) {
+        redemptionStatements.push(
+          env.DB.prepare(
+            `INSERT INTO promo_redemptions (
+               id, code, telegram_user_id, order_id, discount_amount_nano,
+               bonus_nano, created_at
+             ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          ).bind(
+            crypto.randomUUID(),
+            promoCode,
+            user.id,
+            orderId,
+            discountAmountNano,
+            promo.bonus_nano,
+            now,
+          ),
+          env.DB.prepare(
+            "UPDATE promo_codes SET used_count = used_count + 1 WHERE code = ?",
+          ).bind(promoCode),
+        );
+        if (BigInt(promo.bonus_nano) > 0n) {
+          redemptionStatements.push(
+            env.DB.prepare(
+              `UPDATE users
+                  SET balance_nano = printf('%d', CAST(balance_nano AS INTEGER) + ?)
+                WHERE telegram_user_id = ?`,
+            ).bind(promo.bonus_nano, user.id),
+          );
+        }
+      }
       try {
         await env.DB.batch([
           env.DB.prepare(
             `INSERT INTO orders (
                id, telegram_user_id, telegram_username, computer_id, amount_nano,
-               status, created_at, expires_at, paid_at, payment_method
-             ) VALUES (?, ?, ?, ?, ?, 'paid', ?, ?, ?, 'balance')`,
-          ).bind(orderId, user.id, user.username, computerId, amountNano, now, now, now),
+               status, created_at, expires_at, paid_at, payment_method,
+               duration_months, original_amount_nano, discount_amount_nano, promo_code
+             ) VALUES (?, ?, ?, ?, ?, 'paid', ?, ?, ?, 'balance', ?, ?, ?, ?)`,
+          ).bind(orderId, user.id, user.username, computerId, amountNano, now, now, now,
+            durationMonths, originalAmountNano, discountAmountNano, promoCode || null),
           env.DB.prepare(
             `INSERT INTO rentals (
                id, order_id, telegram_user_id, telegram_username, computer_id,
-               start_at, end_at, uptime_tracking_started_at, provisioning_status
+               start_at, end_at, uptime_tracking_started_at, provisioning_status,
+               duration_months
              )
              SELECT ?, id, telegram_user_id, telegram_username, computer_id,
-                    paid_at, paid_at + ?, paid_at, 'waiting_admin'
+                    paid_at, paid_at + ?, paid_at, 'waiting_admin', duration_months
                FROM orders WHERE id = ? AND status = 'paid'
                  AND payment_method = 'balance'`,
-          ).bind(rentalId, RENTAL_LIFETIME_SECONDS, orderId),
+          ).bind(rentalId, RENTAL_LIFETIME_SECONDS * durationMonths, orderId),
+          ...redemptionStatements,
         ]);
       } catch (error) {
         if (error instanceof Error && error.message.includes("Insufficient app balance")) {
@@ -1073,7 +1353,8 @@ async function handleApi(request, env, origin) {
           telegram_username: user.username,
           computer_id: computerId,
           start_at: now,
-          end_at: now + RENTAL_LIFETIME_SECONDS,
+          end_at: now + RENTAL_LIFETIME_SECONDS * durationMonths,
+          duration_months: durationMonths,
           provisioning_status: "waiting_admin",
         },
       }, 201, origin);
@@ -1087,9 +1368,11 @@ async function handleApi(request, env, origin) {
       `SELECT id, amount_nano, created_at, expires_at
          FROM orders
         WHERE telegram_user_id = ? AND computer_id = ? AND status = 'pending'
+          AND duration_months = ?
+          AND COALESCE(promo_code, '') = ?
           AND expires_at > ?
         ORDER BY created_at DESC LIMIT 1`,
-    ).bind(user.id, computerId, now).first();
+    ).bind(user.id, computerId, durationMonths, promoCode, now).first();
     const order = existing ?? {
       id: crypto.randomUUID(),
       amount_nano: amountNano,
@@ -1100,8 +1383,9 @@ async function handleApi(request, env, origin) {
       await env.DB.prepare(
         `INSERT INTO orders (
            id, telegram_user_id, telegram_username, computer_id, amount_nano,
-           status, created_at, expires_at
-         ) VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)`,
+           status, created_at, expires_at, duration_months,
+           original_amount_nano, discount_amount_nano, promo_code
+         ) VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?)`,
       ).bind(
         order.id,
         user.id,
@@ -1110,6 +1394,10 @@ async function handleApi(request, env, origin) {
         order.amount_nano,
         order.created_at,
         order.expires_at,
+        durationMonths,
+        originalAmountNano,
+        discountAmountNano,
+        promoCode || null,
       ).run();
     }
     return json({
@@ -1120,6 +1408,30 @@ async function handleApi(request, env, origin) {
       network: env.TON_NETWORK || "-239",
       validUntil: order.expires_at,
     }, 201, origin);
+  }
+
+  if (path === "/api/history" && request.method === "GET") {
+    const user = await authenticateTelegram(request, env);
+    await requireCurrentConsent(user, env);
+    const [{ results: orders }, { results: balanceEvents }] = await Promise.all([
+      env.DB.prepare(
+        `SELECT id, computer_id, amount_nano, original_amount_nano,
+                discount_amount_nano, promo_code, payment_method, status,
+                duration_months, created_at, paid_at, expires_at
+           FROM orders
+          WHERE telegram_user_id = ?
+          ORDER BY created_at DESC
+          LIMIT 100`,
+      ).bind(user.id).all(),
+      env.DB.prepare(
+        `SELECT id, previous_balance_nano, new_balance_nano, created_at
+           FROM balance_events
+          WHERE telegram_user_id = ?
+          ORDER BY created_at DESC
+          LIMIT 100`,
+      ).bind(user.id).all(),
+    ]);
+    return json({ orders, balanceEvents }, 200, origin);
   }
 
   const orderMatch = /^\/api\/orders\/([0-9a-f-]{36})$/i.exec(path);
@@ -1135,7 +1447,7 @@ async function handleApi(request, env, origin) {
     const now = Math.floor(Date.now() / 1000);
     const { results } = await env.DB.prepare(
       `SELECT rentals.id, rentals.computer_id, rentals.start_at, rentals.end_at,
-              rentals.provisioning_status,
+              rentals.provisioning_status, rentals.duration_months, rentals.renewal_count,
               COALESCE(
                 (SELECT daily_profit_ton FROM computer_overrides
                   WHERE computer_overrides.id = rentals.computer_id),

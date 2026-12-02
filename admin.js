@@ -32,6 +32,9 @@ const balanceForm = document.querySelector("#admin-balance-form");
 const computerForm = document.querySelector("#admin-computer-form");
 const computerSubmit = document.querySelector("#admin-computer-submit");
 const computerCancel = document.querySelector("#admin-computer-cancel");
+const promoList = document.querySelector("#admin-promo-list");
+const promoForm = document.querySelector("#admin-promo-form");
+const bonusForm = document.querySelector("#admin-bonus-form");
 const termsForm = document.querySelector("#admin-terms-form");
 const termsSubmit = document.querySelector("#admin-terms-submit");
 const secretInput = document.querySelector("#admin-secret");
@@ -208,6 +211,56 @@ async function loadWithdrawals() {
   const { withdrawals } = await adminRequest("/api/admin/withdrawals");
   if (!Array.isArray(withdrawals)) throw new Error("Backend вернул некорректный список заявок на вывод.");
   renderWithdrawals(withdrawals);
+}
+
+function renderPromos(promos) {
+  promoList.replaceChildren();
+  if (!promos.length) {
+    const empty = document.createElement("p");
+    empty.className = "empty-state";
+    empty.textContent = "Промокоды пока не созданы.";
+    promoList.append(empty);
+    return;
+  }
+  for (const promo of promos) {
+    const card = document.createElement("article");
+    card.className = "admin-promo-card";
+    const title = document.createElement("h3");
+    title.textContent = promo.code;
+    const details = document.createElement("p");
+    const discount = promo.discount_type === "percent"
+      ? `${promo.discount_value}%`
+      : `${formatNanoTon(promo.discount_value)} TON`;
+    details.textContent = `Скидка: ${discount} · Бонус: ${formatNanoTon(promo.bonus_nano)} TON · Использовано: ${promo.used_count}${promo.max_uses ? `/${promo.max_uses}` : ""}`;
+    const status = document.createElement("span");
+    status.textContent = promo.active ? "Активен" : "Отключён";
+    const action = document.createElement("button");
+    action.type = "button";
+    action.className = "secondary-button";
+    action.textContent = promo.active ? "Отключить" : "Активировать";
+    action.addEventListener("click", async () => {
+      action.disabled = true;
+      try {
+        await adminRequest(
+          `/api/admin/promos/${encodeURIComponent(promo.code)}/${promo.active ? "deactivate" : "activate"}`,
+          "POST",
+        );
+        await loadPromos();
+        status.textContent = "Статус промокода обновлен.";
+      } catch (error) {
+        action.disabled = false;
+        status.textContent = error instanceof Error ? error.message : "Не удалось обновить промокод.";
+      }
+    });
+    card.append(title, details, status, action);
+    promoList.append(card);
+  }
+}
+
+async function loadPromos() {
+  const { promos } = await adminRequest("/api/admin/promos");
+  if (!Array.isArray(promos)) throw new Error("Backend вернул некорректный список промокодов.");
+  renderPromos(promos);
 }
 
 function renderAdminStats(stats) {
@@ -402,12 +455,13 @@ function renderTerms(terms) {
 }
 
 async function loadAdminData() {
-  const [statsResponse, orders, withdrawals, users, computers, terms] = await Promise.all([
+  const [statsResponse, orders, withdrawals, users, computers, promos, terms] = await Promise.all([
     adminRequest("/api/admin/stats"),
     adminRequest("/api/admin/orders"),
     adminRequest("/api/admin/withdrawals"),
     adminRequest("/api/admin/users"),
     adminRequest("/api/admin/computers"),
+    adminRequest("/api/admin/promos"),
     adminRequest("/api/admin/terms"),
   ]);
   if (!Array.isArray(orders.rentals) || !Array.isArray(withdrawals.withdrawals)
@@ -415,7 +469,8 @@ async function loadAdminData() {
     || (users.nextCursor !== null && typeof users.nextCursor !== "string")
     || !Array.isArray(computers.computers)
     || !Array.isArray(computers.overrides)
-    || !Array.isArray(computers.archivedIds)) {
+    || !Array.isArray(computers.archivedIds)
+    || !Array.isArray(promos.promos)) {
     throw new Error("Backend вернул некорректные данные панели.");
   }
   if (!statsResponse.stats || typeof statsResponse.stats !== "object") {
@@ -428,6 +483,7 @@ async function loadAdminData() {
   userCursor = users.nextCursor;
   usersMoreButton.hidden = !userCursor;
   renderComputers(computers.computers, computers.overrides, computers.archivedIds);
+  renderPromos(promos.promos);
   if (!terms.terms || !Number.isInteger(terms.version)) {
     throw new Error("Backend вернул некорректное соглашение.");
   }
@@ -506,6 +562,46 @@ balanceForm.addEventListener("submit", async (event) => {
     status.textContent = "Внутренний баланс пользователя обновлён.";
   } catch (error) {
     status.textContent = error instanceof Error ? error.message : "Не удалось обновить баланс.";
+  }
+});
+
+promoForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const data = Object.fromEntries(new FormData(promoForm));
+  status.textContent = "Создаем промокод…";
+  try {
+    await adminRequest("/api/admin/promos", "POST", data);
+    await loadPromos();
+    promoForm.reset();
+    promoForm.elements.discountType.value = "percent";
+    promoForm.elements.bonusTon.value = "0";
+    status.textContent = "Промокод создан.";
+  } catch (error) {
+    status.textContent = error instanceof Error ? error.message : "Не удалось создать промокод.";
+  }
+});
+
+bonusForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const data = Object.fromEntries(new FormData(bonusForm));
+  status.textContent = "Начисляем бонус…";
+  try {
+    await adminRequest(
+      `/api/admin/users/${encodeURIComponent(data.userId)}/bonus`,
+      "POST",
+      { bonusTon: data.bonusTon },
+    );
+    const { users, nextCursor } = await adminRequest("/api/admin/users");
+    if (Array.isArray(users)) {
+      userList.replaceChildren();
+      renderUsers(users);
+      userCursor = nextCursor;
+      usersMoreButton.hidden = !userCursor;
+    }
+    bonusForm.reset();
+    status.textContent = "Бонус начислен.";
+  } catch (error) {
+    status.textContent = error instanceof Error ? error.message : "Не удалось начислить бонус.";
   }
 });
 
