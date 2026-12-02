@@ -6,6 +6,9 @@ const translations = {
     dashboardEyebrow: "ПАНЕЛЬ УПРАВЛЕНИЯ", welcome: "Добро пожаловать,",
     previewPanel: "ПАНЕЛЬ УПРАВЛЕНИЯ",
     dashboardNotice: "Откройте мини-приложение через Telegram, чтобы оформить аренду.",
+    miningDemoLabel: "ДЕМО-АНИМАЦИЯ", miningShowcaseTitle: "Поток вычислений",
+    miningShowcaseDescription: "Наблюдайте за потоком вычислений HashFlow.",
+    pauseMiningAnimation: "Приостановить анимацию", playMiningAnimation: "Запустить анимацию",
     liveDashboardNotice: "Оплата проверяется в сети TON. 30-дневный срок начинается после подтверждения перевода.",
     testBalance: "БАЛАНС НАГРАД", previewAvailable: "Вывод по заявке после проверки администратора", withdraw: "Вывести",
     profileFetchError: "Не удалось загрузить баланс: {error}", catalogFetchError: "Не удалось загрузить дополнительные компьютеры: {error}",
@@ -113,6 +116,9 @@ const translations = {
     dashboardEyebrow: "DASHBOARD", welcome: "Welcome,",
     previewPanel: "CONTROL PANEL",
     dashboardNotice: "Open the Mini App through Telegram to place a rental order.",
+    miningDemoLabel: "ANIMATION DEMO", miningShowcaseTitle: "Computing in motion",
+    miningShowcaseDescription: "Watch the HashFlow computing stream.",
+    pauseMiningAnimation: "Pause animation", playMiningAnimation: "Play animation",
     liveDashboardNotice: "Payments are checked on TON. The 30-day term starts after confirmation.",
     testBalance: "REWARDS BALANCE", previewAvailable: "Withdraw by request after admin review", withdraw: "Withdraw",
     profileFetchError: "Could not load balance: {error}", catalogFetchError: "Could not load additional computers: {error}",
@@ -219,6 +225,9 @@ const translations = {
     dashboardEyebrow: "ПАНЕЛЬ КЕРУВАННЯ", welcome: "Ласкаво просимо,",
     previewPanel: "ПАНЕЛЬ КЕРУВАННЯ",
     dashboardNotice: "Відкрийте міні-застосунок через Telegram, щоб оформити оренду.",
+    miningDemoLabel: "ДЕМОАНІМАЦІЯ", miningShowcaseTitle: "Потік обчислень",
+    miningShowcaseDescription: "Спостерігайте за потоком обчислень HashFlow.",
+    pauseMiningAnimation: "Призупинити анімацію", playMiningAnimation: "Запустити анімацію",
     liveDashboardNotice: "Оплату перевіряє мережа TON. 30-денний строк починається після підтвердження переказу.",
     testBalance: "БАЛАНС НАГОРОД", previewAvailable: "Виведення за заявкою після перевірки адміністратора", withdraw: "Вивести",
     profileFetchError: "Не вдалося завантажити баланс: {error}", catalogFetchError: "Не вдалося завантажити додаткові комп'ютери: {error}",
@@ -1088,6 +1097,13 @@ document.addEventListener("click", (event) => {
   const action = actionButton.dataset.action;
 
   if (action === "close-modal") closeModal();
+  if (action === "mining-toggle") {
+    const showcase = document.querySelector("#mining-showcase");
+    const isPlaying = showcase.classList.toggle("is-paused") === false;
+    actionButton.setAttribute("aria-pressed", String(isPlaying));
+    actionButton.dataset.i18n = isPlaying ? "pauseMiningAnimation" : "playMiningAnimation";
+    actionButton.textContent = t(actionButton.dataset.i18n);
+  }
   if (action === "rent") {
     const computer = [...computers, ...customComputers]
       .find((item) => item.id === actionButton.dataset.server);

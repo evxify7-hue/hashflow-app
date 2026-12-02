@@ -73,6 +73,37 @@ h2 { margin: 0; font: 650 18px/1.3 Manrope, sans-serif; letter-spacing: -.35px; 
 .notice-icon { flex: 0 0 16px; height: 16px; display: grid; place-items: center; border: 1px solid #7f9153; border-radius: 50%; color: #b8d16c; font-size: 10px; font-weight: 700; }
 .notice p { margin: 0; font-size: 11px; line-height: 1.55; }
 
+.mining-showcase { position: relative; display: grid; min-height: 188px; grid-template-columns: minmax(0, 1fr) minmax(210px, .8fr); align-items: center; overflow: hidden; padding: 20px 24px; margin-bottom: 18px; border: 1px solid #2b3a31; border-radius: 15px; background: radial-gradient(ellipse at 82% 50%, #203529 0, transparent 44%), linear-gradient(110deg, #121b1a, #10171b 65%, #132019); }
+.mining-copy { position: relative; z-index: 2; max-width: 420px; }
+.mining-demo-label { display: inline-flex; align-items: center; gap: 7px; margin-bottom: 9px; color: #9fb88c; font-size: 9px; font-weight: 700; letter-spacing: 1px; }
+.mining-demo-label > span:first-child { width: 6px; height: 6px; border-radius: 50%; background: var(--green); box-shadow: 0 0 10px #b6f36b88; }
+.mining-copy h2 { margin-bottom: 6px; color: #edf5e9; font-size: 19px; }
+.mining-copy p { max-width: 360px; margin-bottom: 13px; color: #9aa8a0; font-size: 10px; line-height: 1.5; }
+.mining-toggle { min-height: 31px; padding: 0 11px; border: 1px solid #475b43; border-radius: 7px; background: #1b291f; color: #c7e9ae; font-size: 10px; font-weight: 600; }
+.mining-toggle:hover { border-color: #87ad67; background: #243624; }
+.mining-toggle:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+.mining-rig { position: relative; width: 100%; height: 148px; perspective: 700px; }
+.mining-grid { position: absolute; inset: 4px -24px -24px 0; opacity: .4; background-image: linear-gradient(#80b76d16 1px, transparent 1px), linear-gradient(90deg, #80b76d16 1px, transparent 1px); background-size: 21px 21px; transform: perspective(150px) rotateX(56deg); transform-origin: bottom; mask-image: linear-gradient(transparent, #000 65%); }
+.gpu-stack { position: absolute; top: 16px; right: 4%; display: grid; width: min(230px, 94%); gap: 7px; transform: rotateY(-12deg) rotateX(4deg); transform-style: preserve-3d; }
+.gpu-card { position: relative; display: flex; height: 35px; align-items: center; justify-content: space-between; padding: 0 12px; overflow: hidden; border: 1px solid #50674c; border-radius: 6px; background: linear-gradient(100deg, #1a2821, #25382a 48%, #17231e); box-shadow: 0 6px 12px #0005, inset 0 0 15px #8fca5920; animation: gpu-pulse 2.4s ease-in-out infinite alternate; }
+.gpu-card:nth-child(2) { animation-delay: -.8s; }
+.gpu-card:nth-child(3) { animation-delay: -1.6s; }
+.gpu-chip { padding: 4px 6px; border: 1px solid #526b4c; border-radius: 3px; color: #a9c49b; font: 700 8px "DM Sans", sans-serif; letter-spacing: .5px; }
+.gpu-fan { position: absolute; left: 58%; width: 24px; height: 24px; border: 1px solid #99c77c88; border-radius: 50%; background: repeating-conic-gradient(from 0deg, #8dbb7040 0 12deg, transparent 12deg 50deg); animation: fan-spin 1.8s linear infinite; }
+.gpu-light { width: 5px; height: 5px; border-radius: 50%; background: var(--green); box-shadow: 0 0 9px var(--green); }
+.mining-base { position: absolute; right: 2%; bottom: 5px; width: 94%; height: 8px; border: 1px solid #40583e; border-radius: 50%; background: #202f24; box-shadow: 0 7px 14px #0007; }
+.mining-particles { position: absolute; z-index: 1; inset: 0; overflow: hidden; pointer-events: none; }
+.mining-particles i { position: absolute; top: 24%; left: 7%; width: 5px; height: 5px; border: 1px solid #b6f36b; border-radius: 1px; opacity: 0; box-shadow: 0 0 8px #b6f36b99; animation: hash-flow 3.2s linear infinite; }
+.mining-particles i:nth-child(2) { top: 43%; animation-delay: -.6s; }
+.mining-particles i:nth-child(3) { top: 61%; animation-delay: -1.2s; }
+.mining-particles i:nth-child(4) { top: 33%; animation-delay: -1.8s; }
+.mining-particles i:nth-child(5) { top: 72%; animation-delay: -2.4s; }
+.mining-particles i:nth-child(6) { top: 52%; animation-delay: -3s; }
+@keyframes fan-spin { to { transform: rotate(360deg); } }
+@keyframes gpu-pulse { from { border-color: #3c5140; filter: brightness(.8); } to { border-color: #8eb873; filter: brightness(1.15); } }
+@keyframes hash-flow { 0% { left: 7%; opacity: 0; transform: translateY(8px) rotate(0); } 15% { opacity: .9; } 85% { opacity: .75; } 100% { left: 96%; opacity: 0; transform: translateY(-14px) rotate(180deg); } }
+.mining-showcase.is-paused .gpu-card, .mining-showcase.is-paused .gpu-fan, .mining-showcase.is-paused .mining-particles i { animation-play-state: paused; }
+
 .balance-card { position: relative; overflow: hidden; padding: 21px 23px 17px; border: 1px solid #303d2d; border-radius: 15px; background: radial-gradient(ellipse at 92% 10%, #2a3b24 0, transparent 38%), linear-gradient(120deg, #1a241b, #151d1a 67%, #19221c); }
 .balance-card::after { content: ""; position: absolute; width: 230px; height: 230px; top: -150px; right: 6%; border: 1px solid #b6f36b12; border-radius: 50%; box-shadow: 0 0 0 28px #b6f36b08, 0 0 0 56px #b6f36b05; pointer-events: none; }
 .balance-top, .balance-bottom { display: flex; align-items: center; justify-content: space-between; position: relative; z-index: 1; }
@@ -320,6 +351,14 @@ h2 { margin: 0; font: 650 18px/1.3 Manrope, sans-serif; letter-spacing: -.35px; 
   .welcome-row > div { min-width: 0; }
   h1 { font-size: 25px; }
   .live-pill { flex: 0 0 auto; max-width: 100%; margin-top: 0; padding: 7px 9px; border: 1px solid var(--line); border-radius: 20px; font-size: 9px; white-space: nowrap; }
+  .mining-showcase { min-height: 0; grid-template-columns: 1fr; gap: 0; padding: 17px; }
+  .mining-copy { max-width: none; }
+  .mining-copy h2 { font-size: 17px; }
+  .mining-rig { height: 112px; margin-top: 4px; }
+  .gpu-stack { top: 9px; right: 2%; width: min(250px, 88%); }
+  .gpu-card { height: 29px; }
+  .gpu-fan { width: 20px; height: 20px; }
+  .mining-base { bottom: 0; }
   .stats-grid { grid-template-columns: 1fr 1fr; }
   .stat-card { padding: 13px; }
   .stat-card strong { font-size: 19px; }

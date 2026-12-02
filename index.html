@@ -75,6 +75,25 @@
             <p id="dashboard-notice" data-i18n="dashboardNotice">Откройте мини-приложение через Telegram, чтобы оформить аренду.</p>
           </div>
 
+          <section class="mining-showcase" id="mining-showcase" aria-labelledby="mining-showcase-title">
+            <div class="mining-copy">
+              <span class="mining-demo-label"><span aria-hidden="true"></span><span data-i18n="miningDemoLabel">ДЕМО-АНИМАЦИЯ</span></span>
+              <h2 id="mining-showcase-title" data-i18n="miningShowcaseTitle">Поток вычислений</h2>
+              <p data-i18n="miningShowcaseDescription">Визуальная симуляция майнинга — не показатель работы реального оборудования.</p>
+              <button class="mining-toggle" id="mining-toggle" type="button" data-action="mining-toggle" data-i18n="pauseMiningAnimation" aria-pressed="true">Приостановить анимацию</button>
+            </div>
+            <div class="mining-rig" aria-hidden="true">
+              <div class="mining-grid"></div>
+              <div class="mining-particles"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+              <div class="gpu-stack">
+                <div class="gpu-card"><span class="gpu-chip">GPU 01</span><span class="gpu-fan"></span><span class="gpu-light"></span></div>
+                <div class="gpu-card"><span class="gpu-chip">GPU 02</span><span class="gpu-fan"></span><span class="gpu-light"></span></div>
+                <div class="gpu-card"><span class="gpu-chip">GPU 03</span><span class="gpu-fan"></span><span class="gpu-light"></span></div>
+              </div>
+              <div class="mining-base"></div>
+            </div>
+          </section>
+
           <article class="balance-card">
             <div class="balance-top">
               <div>
