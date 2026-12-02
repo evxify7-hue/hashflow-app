@@ -1132,13 +1132,30 @@ async function handleApi(request, env, origin) {
   if (request.method === "GET" && path === "/api/rentals") {
     const user = await authenticateTelegram(request, env);
     await requireCurrentConsent(user, env);
+    const now = Math.floor(Date.now() / 1000);
     const { results } = await env.DB.prepare(
-      `SELECT id, computer_id, start_at, end_at, provisioning_status
+      `SELECT rentals.id, rentals.computer_id, rentals.start_at, rentals.end_at,
+              rentals.provisioning_status,
+              COALESCE(
+                (SELECT daily_profit_ton FROM computer_overrides
+                  WHERE computer_overrides.id = rentals.computer_id),
+                (SELECT daily_profit_ton FROM custom_computers
+                  WHERE custom_computers.id = rentals.computer_id),
+                '0'
+              ) AS daily_profit_ton
          FROM rentals
-        WHERE telegram_user_id = ?
-        ORDER BY start_at DESC
-        LIMIT 100`,
-    ).bind(user.id).all();
+        WHERE rentals.telegram_user_id = ?
+          AND (
+            rentals.end_at > ?
+            OR rentals.id IN (
+              SELECT id FROM rentals
+               WHERE telegram_user_id = ? AND end_at <= ?
+               ORDER BY start_at DESC
+               LIMIT 100
+            )
+          )
+        ORDER BY rentals.start_at DESC`,
+    ).bind(user.id, now, user.id, now).all();
     return json({ rentals: results }, 200, origin);
   }
 

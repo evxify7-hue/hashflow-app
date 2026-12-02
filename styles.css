@@ -73,7 +73,7 @@ h2 { margin: 0; font: 650 18px/1.3 Manrope, sans-serif; letter-spacing: -.35px; 
 .notice-icon { flex: 0 0 16px; height: 16px; display: grid; place-items: center; border: 1px solid #7f9153; border-radius: 50%; color: #b8d16c; font-size: 10px; font-weight: 700; }
 .notice p { margin: 0; font-size: 11px; line-height: 1.55; }
 
-.mining-showcase { position: relative; display: grid; min-height: 188px; grid-template-columns: minmax(0, 1fr) minmax(210px, .8fr); align-items: center; overflow: hidden; padding: 20px 24px; margin-bottom: 18px; border: 1px solid #2b3a31; border-radius: 15px; background: radial-gradient(ellipse at 82% 50%, #203529 0, transparent 44%), linear-gradient(110deg, #121b1a, #10171b 65%, #132019); }
+.mining-showcase { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(210px, .8fr); align-items: center; column-gap: 18px; overflow: hidden; padding: 20px 24px 15px; margin-bottom: 18px; border: 1px solid #2b3a31; border-radius: 15px; background: radial-gradient(ellipse at 82% 35%, #203529 0, transparent 44%), linear-gradient(110deg, #121b1a, #10171b 65%, #132019); }
 .mining-copy { position: relative; z-index: 2; max-width: 420px; }
 .mining-copy h2 { margin-bottom: 6px; color: #edf5e9; font-size: 19px; }
 .mining-copy p { max-width: 360px; margin-bottom: 13px; color: #9aa8a0; font-size: 10px; line-height: 1.5; }
@@ -81,6 +81,10 @@ h2 { margin: 0; font: 650 18px/1.3 Manrope, sans-serif; letter-spacing: -.35px; 
 .mining-profit > span { color: #9fb88c; font-size: 9px; line-height: 1.45; }
 .mining-profit strong { color: var(--green); font: 700 22px Manrope, sans-serif; letter-spacing: -.4px; }
 .mining-profit small { color: #a9bb9e; font: 600 10px "DM Sans", sans-serif; letter-spacing: 0; }
+.mining-earned { display: grid; gap: 3px; margin-top: 9px; }
+.mining-earned > span { color: #8c9a92; font-size: 9px; }
+.mining-earned strong { color: #d7e8ce; font: 600 14px Manrope, sans-serif; }
+.mining-earned small { color: #9aa8a0; font: 500 9px "DM Sans", sans-serif; }
 .mining-rig { position: relative; width: 100%; height: 148px; perspective: 700px; }
 .mining-grid { position: absolute; inset: 4px -24px -24px 0; opacity: .4; background-image: linear-gradient(#80b76d16 1px, transparent 1px), linear-gradient(90deg, #80b76d16 1px, transparent 1px); background-size: 21px 21px; transform: perspective(150px) rotateX(56deg); transform-origin: bottom; mask-image: linear-gradient(transparent, #000 65%); }
 .gpu-stack { position: absolute; top: 16px; right: 4%; display: grid; width: min(230px, 94%); gap: 7px; transform: rotateY(-12deg) rotateX(4deg); transform-style: preserve-3d; }
@@ -101,6 +105,23 @@ h2 { margin: 0; font: 650 18px/1.3 Manrope, sans-serif; letter-spacing: -.35px; 
 @keyframes fan-spin { to { transform: rotate(360deg); } }
 @keyframes gpu-pulse { from { border-color: #3c5140; filter: brightness(.8); } to { border-color: #8eb873; filter: brightness(1.15); } }
 @keyframes hash-flow { 0% { left: 7%; opacity: 0; transform: translateY(8px) rotate(0); } 15% { opacity: .9; } 85% { opacity: .75; } 100% { left: 96%; opacity: 0; transform: translateY(-14px) rotate(180deg); } }
+.income-chart { display: grid; grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 4px 18px; padding-top: 12px; margin-top: 4px; border-top: 1px solid #ffffff12; }
+.income-chart-heading h3 { margin: 0 0 3px; color: #dce8d7; font: 650 11px Manrope, sans-serif; }
+.income-chart-heading p { max-width: 450px; margin: 0; color: #85938b; font-size: 9px; line-height: 1.4; }
+.income-chart-summary { display: flex; align-items: center; gap: 9px; }
+.income-chart-summary > span:not(.income-chart-arrow) { display: grid; gap: 2px; }
+.income-chart-summary small { color: #829087; font-size: 8px; }
+.income-chart-summary strong { color: #c8e7ae; font: 600 10px "DM Sans", sans-serif; overflow-wrap: anywhere; }
+.income-chart-arrow { color: #769567; font-size: 12px; }
+.income-chart-plot { display: block; grid-column: 1 / -1; width: 100%; height: 86px; overflow: visible; }
+.income-chart-area { fill: url("#income-chart-fill"); transition: d .65s ease; }
+.income-chart-grid { fill: none; stroke: #b7d4a20e; stroke-width: 1; stroke-dasharray: 3 6; }
+.income-chart-line { fill: none; stroke: url("#income-chart-stroke"); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 9 5; filter: drop-shadow(0 0 4px #b6f36b88); animation: chart-flow 2.4s linear infinite; transition: d .65s ease; }
+.income-chart-point { fill: #d8ffac; stroke: #9ac96c; stroke-width: 2; filter: drop-shadow(0 0 5px #b6f36b); animation: chart-point-glow 2s ease-in-out infinite alternate; transition: cx .65s ease, cy .65s ease; }
+.income-chart-axis { display: flex; grid-column: 1 / -1; justify-content: space-between; padding: 0 5.8%; color: #748178; font-size: 8px; }
+.income-chart-axis small { color: #748178; font-size: 7px; }
+@keyframes chart-flow { to { stroke-dashoffset: -28; } }
+@keyframes chart-point-glow { to { filter: drop-shadow(0 0 8px #d5ff9b); } }
 
 .balance-card { position: relative; overflow: hidden; padding: 21px 23px 17px; border: 1px solid #303d2d; border-radius: 15px; background: radial-gradient(ellipse at 92% 10%, #2a3b24 0, transparent 38%), linear-gradient(120deg, #1a241b, #151d1a 67%, #19221c); }
 .balance-card::after { content: ""; position: absolute; width: 230px; height: 230px; top: -150px; right: 6%; border: 1px solid #b6f36b12; border-radius: 50%; box-shadow: 0 0 0 28px #b6f36b08, 0 0 0 56px #b6f36b05; pointer-events: none; }
@@ -357,6 +378,10 @@ h2 { margin: 0; font: 650 18px/1.3 Manrope, sans-serif; letter-spacing: -.35px; 
   .gpu-card { height: 29px; }
   .gpu-fan { width: 20px; height: 20px; }
   .mining-base { bottom: 0; }
+  .income-chart { grid-template-columns: 1fr; gap: 9px; margin-top: 10px; }
+  .income-chart-summary { justify-content: space-between; }
+  .income-chart-summary > span:not(.income-chart-arrow) { min-width: 0; }
+  .income-chart-plot { height: 76px; }
   .stats-grid { grid-template-columns: 1fr 1fr; }
   .stat-card { padding: 13px; }
   .stat-card strong { font-size: 19px; }

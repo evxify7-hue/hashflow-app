@@ -83,6 +83,10 @@
                 <span data-i18n="rentedDailyProfit">Оценка доходности всех арендованных компьютеров · в день</span>
                 <strong><span id="rented-daily-profit">0</span> <small>TON</small></strong>
               </div>
+              <div class="mining-earned">
+                <span data-i18n="earnedIncome">Уже начислено</span>
+                <strong><span id="mining-earned-income">0</span> <small>TON</small></strong>
+              </div>
             </div>
             <div class="mining-rig" aria-hidden="true">
               <div class="mining-grid"></div>
@@ -93,6 +97,40 @@
                 <div class="gpu-card"><span class="gpu-chip">GPU 03</span><span class="gpu-fan"></span><span class="gpu-light"></span></div>
               </div>
               <div class="mining-base"></div>
+            </div>
+            <div class="income-chart">
+              <div class="income-chart-heading">
+                <h3 data-i18n="incomeForecastTitle">Прогноз дохода на 7 дней</h3>
+                <p data-i18n="incomeForecastNote">Расчёт по текущей оценке доходности; фактический результат может отличаться.</p>
+              </div>
+              <div class="income-chart-summary" aria-hidden="true">
+                <span><small data-i18n="incomeNow">Сейчас</small><strong id="income-chart-start">0 TON</strong></span>
+                <span class="income-chart-arrow" aria-hidden="true">→</span>
+                <span><small data-i18n="incomeInSevenDays">Через 7 дней · оценка</small><strong id="income-chart-end">0 TON</strong></span>
+              </div>
+              <svg class="income-chart-plot" id="income-chart-plot" viewBox="0 0 600 116" preserveAspectRatio="none" role="img" data-i18n-aria="incomeChartAria" aria-label="Прогноз дохода на 7 дней">
+                <defs>
+                  <linearGradient id="income-chart-fill" x1="0" x2="0" y1="0" y2="1">
+                    <stop offset="0%" stop-color="#b6f36b" stop-opacity=".28" />
+                    <stop offset="100%" stop-color="#b6f36b" stop-opacity="0" />
+                  </linearGradient>
+                  <linearGradient id="income-chart-stroke" x1="0" x2="1" y1="0" y2="0">
+                    <stop offset="0%" stop-color="#88b85e" />
+                    <stop offset="100%" stop-color="#d5ff9b" />
+                  </linearGradient>
+                </defs>
+                <path class="income-chart-area" id="income-chart-area" d="M36 94 L564 94 L564 94 L36 94 Z" />
+                <path class="income-chart-grid" d="M36 18H564 M36 43H564 M36 68H564 M36 94H564" />
+                <path class="income-chart-line" id="income-chart-line" d="M36 94 L564 94" />
+                <circle class="income-chart-point" id="income-chart-point" cx="564" cy="94" r="4" />
+              </svg>
+              <div class="income-chart-axis" aria-hidden="true">
+                <span>0 <small data-i18n="daysShort">дн.</small></span>
+                <span>1 <small data-i18n="daysShort">дн.</small></span>
+                <span>3 <small data-i18n="daysShort">дн.</small></span>
+                <span>5 <small data-i18n="daysShort">дн.</small></span>
+                <span>7 <small data-i18n="daysShort">дн.</small></span>
+              </div>
             </div>
           </section>
 

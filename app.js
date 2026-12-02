@@ -9,6 +9,13 @@ const translations = {
     miningShowcaseTitle: "Поток вычислений",
     miningShowcaseDescription: "Наблюдайте за потоком вычислений HashFlow.",
     rentedDailyProfit: "Оценка доходности всех арендованных компьютеров · в день",
+    earnedIncome: "Уже начислено",
+    incomeForecastTitle: "Прогноз дохода на 7 дней",
+    incomeForecastNote: "Расчёт по текущей оценке доходности; фактический результат может отличаться.",
+    incomeNow: "Сейчас",
+    incomeInSevenDays: "Через 7 дней · оценка",
+    daysShort: "дн.",
+    incomeChartAria: "Доход сейчас: {current} TON. Оценка через 7 дней: {forecast} TON. Текущая доходность: {daily} TON в день.",
     liveDashboardNotice: "Оплата проверяется в сети TON. 30-дневный срок начинается после подтверждения перевода.",
     testBalance: "БАЛАНС НАГРАД", previewAvailable: "Вывод по заявке после проверки администратора", withdraw: "Вывести",
     profileFetchError: "Не удалось загрузить баланс: {error}", catalogFetchError: "Не удалось загрузить дополнительные компьютеры: {error}",
@@ -119,6 +126,13 @@ const translations = {
     miningShowcaseTitle: "Computing in motion",
     miningShowcaseDescription: "Watch the HashFlow computing stream.",
     rentedDailyProfit: "Estimated daily profitability of all rented computers",
+    earnedIncome: "Already accrued",
+    incomeForecastTitle: "7-day income forecast",
+    incomeForecastNote: "Based on the current estimated rate; actual results may differ.",
+    incomeNow: "Now",
+    incomeInSevenDays: "In 7 days · estimate",
+    daysShort: "d",
+    incomeChartAria: "Income now: {current} TON. Estimated in 7 days: {forecast} TON. Current estimated rate: {daily} TON per day.",
     liveDashboardNotice: "Payments are checked on TON. The 30-day term starts after confirmation.",
     testBalance: "REWARDS BALANCE", previewAvailable: "Withdraw by request after admin review", withdraw: "Withdraw",
     profileFetchError: "Could not load balance: {error}", catalogFetchError: "Could not load additional computers: {error}",
@@ -228,6 +242,13 @@ const translations = {
     miningShowcaseTitle: "Потік обчислень",
     miningShowcaseDescription: "Спостерігайте за потоком обчислень HashFlow.",
     rentedDailyProfit: "Оцінка прибутковості всіх орендованих комп'ютерів · на день",
+    earnedIncome: "Вже нараховано",
+    incomeForecastTitle: "Прогноз доходу на 7 днів",
+    incomeForecastNote: "Розрахунок за поточною оцінкою прибутковості; фактичний результат може відрізнятися.",
+    incomeNow: "Зараз",
+    incomeInSevenDays: "За 7 днів · оцінка",
+    daysShort: "дн.",
+    incomeChartAria: "Дохід зараз: {current} TON. Оцінка за 7 днів: {forecast} TON. Поточна прибутковість: {daily} TON на день.",
     liveDashboardNotice: "Оплату перевіряє мережа TON. 30-денний строк починається після підтвердження переказу.",
     testBalance: "БАЛАНС НАГОРОД", previewAvailable: "Виведення за заявкою після перевірки адміністратора", withdraw: "Вивести",
     profileFetchError: "Не вдалося завантажити баланс: {error}", catalogFetchError: "Не вдалося завантажити додаткові комп'ютери: {error}",
@@ -345,6 +366,9 @@ let withdrawalInProgress = false;
 let tonConnectUI = null;
 let checkoutInProgress = false;
 let loadedRentals = [];
+let currentDailyProfitNano = 0n;
+let dailyProfitForecastNano = Array(8).fill(0n);
+let accruedProfitNano = 0n;
 let loadedReferralData = null;
 let loadedWithdrawals = [];
 let customComputers = [];
@@ -497,7 +521,13 @@ async function refreshProfileBalance() {
   }
   document.querySelector("#balance").textContent = formatNanoTon(profile.balance_nano);
   if (typeof profile.earned_nano === "string") {
+    if (!/^\d+$/.test(profile.earned_nano)) {
+      throw new Error("Accrued profit response is invalid.");
+    }
+    accruedProfitNano = BigInt(profile.earned_nano);
     document.querySelector("#earned-profit").textContent = formatNanoTon(profile.earned_nano);
+    document.querySelector("#mining-earned-income").textContent = formatNanoTon(profile.earned_nano);
+    renderIncomeChart();
   }
   if (typeof profile.uptime_percent === "number" && Number.isFinite(profile.uptime_percent)) {
     document.querySelector("#uptime-percent").textContent = String(profile.uptime_percent);
@@ -638,21 +668,69 @@ async function refreshCustomComputers() {
 }
 
 function updateRentedDailyProfit() {
-  const activeRentals = loadedRentals.filter((rental) => rental.end_at > Math.floor(Date.now() / 1000));
+  const now = Math.floor(Date.now() / 1000);
+  const activeRentals = loadedRentals.filter((rental) => rental.end_at > now);
   const computersById = new Map(
     [...computers, ...customComputers].map((computer) => [computer.id, computer]),
   );
-  const totalNano = activeRentals.reduce((total, rental) => {
+  const rentalRates = activeRentals.map((rental) => {
     const computer = computersById.get(rental.computer_id);
-    const dailyProfitTon = computer?.daily_profit_ton ?? computer?.dailyProfitTon ?? "0";
+    const dailyProfitTon = rental.daily_profit_ton
+      ?? computer?.daily_profit_ton
+      ?? computer?.dailyProfitTon
+      ?? "0";
     if (typeof dailyProfitTon !== "string"
       || !/^(?:0|[1-9]\d{0,7})(?:\.\d{1,9})?$/.test(dailyProfitTon)) {
-      return total;
+      return { rental, amountNano: 0n };
     }
     const [whole, fraction = ""] = dailyProfitTon.split(".");
-    return total + BigInt(whole) * 1_000_000_000n + BigInt(fraction.padEnd(9, "0"));
-  }, 0n);
+    return {
+      rental,
+      amountNano: BigInt(whole) * 1_000_000_000n + BigInt(fraction.padEnd(9, "0")),
+    };
+  });
+  dailyProfitForecastNano = Array.from({ length: 8 }, (_, day) => rentalRates
+    .filter(({ rental }) => rental.end_at > now + day * 24 * 60 * 60)
+    .reduce((total, { amountNano }) => total + amountNano, 0n));
+  const totalNano = dailyProfitForecastNano[0];
+  currentDailyProfitNano = totalNano;
   document.querySelector("#rented-daily-profit").textContent = formatNanoTon(totalNano.toString());
+  renderIncomeChart();
+}
+
+function renderIncomeChart() {
+  const accumulatedByDay = [accruedProfitNano];
+  for (let day = 0; day < 7; day += 1) {
+    accumulatedByDay.push(accumulatedByDay[day] + dailyProfitForecastNano[day]);
+  }
+  const forecastEndNano = accumulatedByDay[7];
+  const chartMaxNano = forecastEndNano > 0n ? forecastEndNano : 1_000_000_000n;
+  const points = [0, 1, 3, 5, 7].map((day) => {
+    const value = accumulatedByDay[day];
+    const x = 36 + (528 * day) / 7;
+    const y = 94 - Number((value * 76n) / chartMaxNano);
+    return { x, y };
+  });
+  const linePath = points
+    .map(({ x, y }, index) => `${index === 0 ? "M" : "L"}${x} ${y}`)
+    .join(" ");
+  const areaPath = `${linePath} L564 94 L36 94 Z`;
+  document.querySelector("#income-chart-line").setAttribute("d", linePath);
+  document.querySelector("#income-chart-area").setAttribute("d", areaPath);
+  const lastPoint = points.at(-1);
+  const chartPoint = document.querySelector("#income-chart-point");
+  chartPoint.setAttribute("cx", String(lastPoint.x));
+  chartPoint.setAttribute("cy", String(lastPoint.y));
+  const current = formatNanoTon(accruedProfitNano.toString());
+  const forecast = formatNanoTon(forecastEndNano.toString());
+  const daily = formatNanoTon(currentDailyProfitNano.toString());
+  document.querySelector("#income-chart-start").textContent = `${current} TON`;
+  document.querySelector("#income-chart-end").textContent = `${forecast} TON`;
+  document.querySelector("#income-chart-plot").setAttribute("aria-label", t("incomeChartAria", {
+    current,
+    forecast,
+    daily,
+  }));
 }
 
 async function waitForPaymentConfirmation(orderId) {
@@ -839,6 +917,7 @@ function applyLanguage(language) {
   document.querySelectorAll("[data-i18n-title]").forEach((element) => {
     element.title = t(element.dataset.i18nTitle);
   });
+  renderIncomeChart();
   document.querySelector("#language-select").value = language;
   const agreementLink = document.querySelector("#consent-agreement-link");
   if (agreementLink) agreementLink.href = `./terms.html?lang=${encodeURIComponent(language)}`;
