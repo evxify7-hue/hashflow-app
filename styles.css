@@ -89,12 +89,20 @@ h2 { margin: 0; font: 650 18px/1.3 Manrope, sans-serif; letter-spacing: -.35px; 
 .mining-rig { position: relative; width: 100%; height: 148px; perspective: 700px; }
 .mining-grid { position: absolute; inset: 4px -24px -24px 0; opacity: .4; background-image: linear-gradient(#80b76d16 1px, transparent 1px), linear-gradient(90deg, #80b76d16 1px, transparent 1px); background-size: 21px 21px; transform: perspective(150px) rotateX(56deg); transform-origin: bottom; mask-image: linear-gradient(transparent, #000 65%); }
 .gpu-stack { position: absolute; top: 16px; right: 4%; display: grid; width: min(230px, 94%); gap: 7px; transform: rotateY(-12deg) rotateX(4deg); transform-style: preserve-3d; }
-.gpu-card { position: relative; display: flex; height: 35px; align-items: center; justify-content: space-between; padding: 0 12px; overflow: hidden; border: 1px solid #50674c; border-radius: 6px; background: linear-gradient(100deg, #1a2821, #25382a 48%, #17231e); box-shadow: 0 6px 12px #0005, inset 0 0 15px #8fca5920; animation: gpu-pulse 2.4s ease-in-out infinite alternate; }
+.gpu-card { position: relative; display: flex; height: 35px; align-items: center; justify-content: space-between; padding: 0 12px; overflow: hidden; border: 1px solid #50674c; border-radius: 6px; background: linear-gradient(100deg, #1a2821, #25382a 48%, #17231e); background-size: 220% 100%; box-shadow: 0 6px 12px #0005, inset 0 0 15px #8fca5920; animation: gpu-pulse 2.4s ease-in-out infinite alternate, gpu-shimmer 4s ease-in-out infinite; }
 .gpu-card:nth-child(2) { animation-delay: -.8s; }
 .gpu-card:nth-child(3) { animation-delay: -1.6s; }
-.gpu-chip { padding: 4px 6px; border: 1px solid #526b4c; border-radius: 3px; color: #a9c49b; font: 700 8px "DM Sans", sans-serif; letter-spacing: .5px; }
+.gpu-card:nth-child(3n + 2) { border-color: #4a8880; background-image: linear-gradient(100deg, #142626, #21403d 48%, #172523); box-shadow: 0 6px 12px #0005, inset 0 0 15px #6ce8d020; animation-name: gpu-pulse-cyan, gpu-shimmer; }
+.gpu-card:nth-child(3n + 3) { border-color: #78649b; background-image: linear-gradient(100deg, #211d2b, #39304d 48%, #201c29); box-shadow: 0 6px 12px #0005, inset 0 0 15px #bb91ff20; animation-name: gpu-pulse-purple, gpu-shimmer; }
+.gpu-chip { max-width: 68%; overflow: hidden; padding: 4px 6px; border: 1px solid #526b4c; border-radius: 3px; color: #a9c49b; font: 700 8px "DM Sans", sans-serif; letter-spacing: .5px; text-overflow: ellipsis; white-space: nowrap; }
+.gpu-card:nth-child(3n + 2) .gpu-chip { border-color: #4c8079; color: #9de7d8; }
+.gpu-card:nth-child(3n + 3) .gpu-chip { border-color: #71608e; color: #c9b0f2; }
 .gpu-fan { position: absolute; left: 58%; width: 24px; height: 24px; border: 1px solid #99c77c88; border-radius: 50%; background: repeating-conic-gradient(from 0deg, #8dbb7040 0 12deg, transparent 12deg 50deg); animation: fan-spin 1.8s linear infinite; }
+.gpu-card:nth-child(3n + 2) .gpu-fan { border-color: #81d8c488; background: repeating-conic-gradient(from 0deg, #70d7c440 0 12deg, transparent 12deg 50deg); }
+.gpu-card:nth-child(3n + 3) .gpu-fan { border-color: #b69ae588; background: repeating-conic-gradient(from 0deg, #ad8cdd40 0 12deg, transparent 12deg 50deg); }
 .gpu-light { width: 5px; height: 5px; border-radius: 50%; background: var(--green); box-shadow: 0 0 9px var(--green); }
+.gpu-card:nth-child(3n + 2) .gpu-light { background: #75e6d0; box-shadow: 0 0 9px #75e6d0; }
+.gpu-card:nth-child(3n + 3) .gpu-light { background: #c29bff; box-shadow: 0 0 9px #c29bff; }
 .mining-base { position: absolute; right: 2%; bottom: 5px; width: 94%; height: 8px; border: 1px solid #40583e; border-radius: 50%; background: #202f24; box-shadow: 0 7px 14px #0007; }
 .mining-particles { position: absolute; z-index: 1; inset: 0; overflow: hidden; pointer-events: none; }
 .mining-particles i { position: absolute; top: 24%; left: 7%; width: 5px; height: 5px; border: 1px solid #b6f36b; border-radius: 1px; opacity: 0; box-shadow: 0 0 8px #b6f36b99; animation: hash-flow 3.2s linear infinite; }
@@ -105,6 +113,9 @@ h2 { margin: 0; font: 650 18px/1.3 Manrope, sans-serif; letter-spacing: -.35px; 
 .mining-particles i:nth-child(6) { top: 52%; animation-delay: -3s; }
 @keyframes fan-spin { to { transform: rotate(360deg); } }
 @keyframes gpu-pulse { from { border-color: #3c5140; filter: brightness(.8); } to { border-color: #8eb873; filter: brightness(1.15); } }
+@keyframes gpu-pulse-cyan { from { border-color: #365d5a; filter: brightness(.8); } to { border-color: #70cfc0; filter: brightness(1.15); } }
+@keyframes gpu-pulse-purple { from { border-color: #55486f; filter: brightness(.8); } to { border-color: #a48acb; filter: brightness(1.15); } }
+@keyframes gpu-shimmer { 0%, 100% { background-position: 100% 50%; } 50% { background-position: 0 50%; } }
 @keyframes hash-flow { 0% { left: 7%; opacity: 0; transform: translateY(8px) rotate(0); } 15% { opacity: .9; } 85% { opacity: .75; } 100% { left: 96%; opacity: 0; transform: translateY(-14px) rotate(180deg); } }
 @keyframes neon-shimmer { 0%, 100% { background-position: 100% 50%; } 50% { background-position: 0 50%; } }
 @keyframes neon-breathe { from { text-shadow: 0 0 5px #9fe66a22; } to { text-shadow: 0 0 9px #9fe66a66; } }

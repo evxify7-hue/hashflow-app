@@ -366,6 +366,7 @@ let withdrawalInProgress = false;
 let tonConnectUI = null;
 let checkoutInProgress = false;
 let loadedRentals = [];
+let rentalExpiryTimer;
 let currentDailyProfitNano = 0n;
 let dailyProfitForecastNano = Array(8).fill(0n);
 let accruedProfitNano = 0n;
@@ -460,6 +461,12 @@ function renderRentals(rentals) {
   const now = Math.floor(Date.now() / 1000);
   const currentRentals = rentals.filter((rental) => rental.end_at > now);
   const pendingAdmin = currentRentals.filter((rental) => rental.provisioning_status === "waiting_admin");
+  window.clearTimeout(rentalExpiryTimer);
+  if (currentRentals.length) {
+    const nextExpiry = Math.min(...currentRentals.map((rental) => rental.end_at));
+    const delay = Math.min(Math.max((nextExpiry - now) * 1000 + 100, 0), 2_147_000_000);
+    rentalExpiryTimer = window.setTimeout(() => renderRentals(loadedRentals), delay);
+  }
   const list = document.querySelector("#rental-list");
   const emptyState = document.querySelector("#empty-rentals-state");
   list.replaceChildren();
@@ -670,6 +677,7 @@ async function refreshCustomComputers() {
 function updateRentedDailyProfit() {
   const now = Math.floor(Date.now() / 1000);
   const activeRentals = loadedRentals.filter((rental) => rental.end_at > now);
+  renderMiningRig(activeRentals);
   const computersById = new Map(
     [...computers, ...customComputers].map((computer) => [computer.id, computer]),
   );
@@ -696,6 +704,36 @@ function updateRentedDailyProfit() {
   currentDailyProfitNano = totalNano;
   document.querySelector("#rented-daily-profit").textContent = formatNanoTon(totalNano.toString());
   renderIncomeChart();
+}
+
+function renderMiningRig(activeRentals = loadedRentals.filter((rental) => rental.end_at > Date.now() / 1000)) {
+  const rig = document.querySelector(".mining-rig");
+  const stack = rig.querySelector(".gpu-stack");
+  const computersById = new Map(
+    [...computers, ...customComputers].map((computer) => [computer.id, computer]),
+  );
+  const isMobile = window.matchMedia("(max-width: 680px)").matches;
+  const cardHeight = isMobile ? 29 : 35;
+  const top = isMobile ? 9 : 16;
+  const bottom = isMobile ? 2 : 13;
+  const gap = 7;
+
+  stack.replaceChildren(...activeRentals.map((rental) => {
+    const computer = computersById.get(rental.computer_id);
+    const card = document.createElement("div");
+    card.className = "gpu-card";
+    const chip = document.createElement("span");
+    chip.className = "gpu-chip";
+    chip.textContent = computer?.model || rental.computer_id;
+    const fan = document.createElement("span");
+    fan.className = "gpu-fan";
+    const light = document.createElement("span");
+    light.className = "gpu-light";
+    card.append(chip, fan, light);
+    return card;
+  }));
+  rig.style.height = `${Math.max(isMobile ? 112 : 148, top + activeRentals.length * cardHeight
+    + Math.max(activeRentals.length - 1, 0) * gap + bottom)}px`;
 }
 
 function renderIncomeChart() {
@@ -897,6 +935,8 @@ function renderTelegramProfile() {
   avatarElement.textContent = Array.from(firstName || username || fullName || "T")[0].toLocaleUpperCase(currentLanguage);
   if (dashboardName) dashboardName.textContent = username ? `@${username}` : firstName || t("userFallback");
 }
+
+window.addEventListener("resize", () => renderMiningRig());
 
 function applyLanguage(language) {
   if (!translations[language]) return;
