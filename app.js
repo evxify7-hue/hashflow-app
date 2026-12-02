@@ -1185,14 +1185,14 @@ function renderServers(filter = "all") {
     const card = document.createElement("article");
     card.className = `catalog-card ${color}`;
     card.innerHTML = `
-      <div class="machine-art ${color}">
+      <div class="machine-art ${color}" aria-hidden="true">
+        <div class="machine" aria-hidden="true"><span class="machine-light"></span><span class="machine-light"></span><span class="machine-light"></span></div>
+      </div>
+      <div class="catalog-body">
         <div class="catalog-tags">
           <span class="catalog-type">${server.filter === "budget" ? t("budgetPcs") : t("advanced")}</span>
           ${server.popular === true ? `<span class="catalog-type popular-tag">${t("popularBadge")}</span>` : ""}
         </div>
-        <div class="machine" aria-hidden="true"><span class="machine-light"></span><span class="machine-light"></span><span class="machine-light"></span></div>
-      </div>
-      <div class="catalog-body">
         <h3>${t("gpuPcPrefix")} ${model}</h3>
         <p class="catalog-desc">${description}</p>
         <div class="catalog-specs">

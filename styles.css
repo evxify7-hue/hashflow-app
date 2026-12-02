@@ -202,13 +202,11 @@ h2 { margin: 0; font: 650 18px/1.3 Manrope, sans-serif; letter-spacing: -.35px; 
 .filter-chip.selected { border-color: #86b65b; background: linear-gradient(145deg, #24371e, #18251f); color: var(--green); box-shadow: inset 0 0 12px #9bdd6812, 0 0 10px #9bdd6812; }
 .filter-chip[data-filter="popular"].selected { border-color: #c49aef; background: linear-gradient(145deg, #302342, #211d2b); color: #d4b8ff; box-shadow: inset 0 0 12px #bf8dff15, 0 0 10px #bf8dff1a; }
 .catalog-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
-.catalog-card { --neon: #b6f36b; overflow: hidden; border: 2px solid transparent; border-radius: 14px; background: linear-gradient(155deg, color-mix(in srgb, var(--neon) 5%, #11181e), #11181e 60%) padding-box, linear-gradient(125deg, var(--neon), #86eadb, #c99cff, var(--neon)) border-box; background-size: auto, 240% 240%; box-shadow: 0 0 13px color-mix(in srgb, var(--neon) 16%, transparent); animation: catalog-frame-flow 7s ease-in-out infinite; transition: transform .2s, box-shadow .2s; }
-.catalog-card:hover { transform: translateY(-3px); box-shadow: 0 8px 28px color-mix(in srgb, var(--neon) 30%, transparent); }
-.catalog-tags { position: absolute; z-index: 1; top: 10px; left: 10px; display: flex; flex-wrap: wrap; gap: 6px; }
+.catalog-card { --neon: #b6f36b; overflow: hidden; border: 1px solid color-mix(in srgb, var(--neon) 25%, #202b33); border-radius: 14px; background: linear-gradient(155deg, color-mix(in srgb, var(--neon) 5%, #11181e), #11181e 60%); transition: transform .2s, border-color .2s; }
+.catalog-card:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--neon) 55%, #202b33); }
 .catalog-type { display: inline-flex; align-items: center; min-height: 22px; padding: 3px 8px; border: 1px solid transparent; border-radius: 6px; background: linear-gradient(#11181e, #11181e) padding-box, linear-gradient(110deg, var(--neon), #8df5e5, #e0b2ff, var(--neon)) border-box; background-size: auto, 220% 100%; background-position: 0 0, 100% 50%; color: color-mix(in srgb, var(--neon) 78%, white); font-size: 8px; font-weight: 700; text-shadow: 0 0 7px color-mix(in srgb, var(--neon) 38%, transparent); animation: catalog-tag-shimmer 4s ease-in-out infinite; }
 .catalog-type.popular-tag { background: linear-gradient(#211a2b, #211a2b) padding-box, linear-gradient(110deg, #be8cff, #71e9df, #ff91d2, #be8cff) border-box; background-size: auto, 220% 100%; color: #e0c5ff; text-shadow: 0 0 7px #c28aff66; }
 @keyframes catalog-tag-shimmer { 0%, 100% { background-position: 0 0, 100% 50%; } 50% { background-position: 0 0, 0 50%; } }
-@keyframes catalog-frame-flow { 0%, 100% { background-position: 0 0, 100% 50%; } 50% { background-position: 0 0, 0 50%; } }
 .neon-violet { --neon: #b395ff; }
 .neon-cyan { --neon: #53e5e1; }
 .neon-lime { --neon: #b6f36b; }
@@ -228,7 +226,10 @@ h2 { margin: 0; font: 650 18px/1.3 Manrope, sans-serif; letter-spacing: -.35px; 
 .machine-light { position: absolute; z-index: 1; top: 16px; right: 12px; width: 4px; height: 4px; border-radius: 50%; background: var(--neon); box-shadow: 0 0 9px var(--neon); }
 .machine-light:nth-child(2) { top: 28px; opacity: .7; }
 .machine-light:nth-child(3) { top: 40px; opacity: .45; }
-.catalog-body { padding: 14px; }
+.catalog-body { position: relative; margin: 15px 10px 10px; padding: 19px 12px 12px; border: 1px solid transparent; border-radius: 9px; background: linear-gradient(#11181e, #11181e) padding-box, linear-gradient(125deg, var(--neon), #86eadb, #c99cff, var(--neon)) border-box; background-size: auto, 240% 240%; box-shadow: 0 0 12px color-mix(in srgb, var(--neon) 14%, transparent); animation: catalog-frame-flow 7s ease-in-out infinite; }
+.catalog-tags { position: absolute; top: -11px; left: 10px; display: flex; flex-wrap: wrap; gap: 6px; }
+.catalog-body h3 { margin-top: 0; }
+@keyframes catalog-frame-flow { 0%, 100% { background-position: 0 0, 100% 50%; } 50% { background-position: 0 0, 0 50%; } }
 .catalog-card h3 { margin: 7px 0 5px; font: 650 15px Manrope, sans-serif; }
 .catalog-desc { min-height: 32px; margin: 0; color: #8a979f; font-size: 10px; line-height: 1.5; }
 .catalog-specs { display: flex; flex-wrap: wrap; gap: 7px; margin: 12px 0; }
