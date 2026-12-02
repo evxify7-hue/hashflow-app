@@ -88,6 +88,7 @@ h2 { margin: 0; font: 650 18px/1.3 Manrope, sans-serif; letter-spacing: -.35px; 
 .mining-earned small { color: #9aa8a0; font: 500 9px "DM Sans", sans-serif; }
 .mining-rig { position: relative; width: 100%; height: 148px; perspective: 700px; }
 .mining-grid { position: absolute; inset: 4px -24px -24px 0; opacity: .4; background-image: linear-gradient(#80b76d16 1px, transparent 1px), linear-gradient(90deg, #80b76d16 1px, transparent 1px); background-size: 21px 21px; transform: perspective(150px) rotateX(56deg); transform-origin: bottom; mask-image: linear-gradient(transparent, #000 65%); }
+.mining-empty-state { position: absolute; top: 16px; right: 4%; display: grid; width: min(230px, 94%); min-height: 84px; place-items: center; padding: 12px 18px; border: 1px dashed #75b99088; border-radius: 8px; background: linear-gradient(115deg, #172b2588, #20263a88, #172b2588); background-size: 220% 100%; box-shadow: inset 0 0 18px #76d6bc10, 0 0 12px #76d6bc12; color: #b7d9c7; font-size: 9px; line-height: 1.55; text-align: center; animation: gpu-shimmer 6s ease-in-out infinite; }
 .gpu-stack { position: absolute; top: 16px; right: 4%; display: grid; width: min(230px, 94%); gap: 7px; transform: rotateY(-12deg) rotateX(4deg); transform-style: preserve-3d; }
 .gpu-card { position: relative; display: flex; height: 35px; align-items: center; justify-content: space-between; padding: 0 12px; overflow: hidden; border: 1px solid #50674c; border-radius: 6px; background: linear-gradient(100deg, #1a2821, #25382a 48%, #17231e); background-size: 220% 100%; box-shadow: 0 6px 12px #0005, inset 0 0 15px #8fca5920; animation: gpu-pulse 2.4s ease-in-out infinite alternate, gpu-shimmer 4s ease-in-out infinite; }
 .gpu-card:nth-child(2) { animation-delay: -.8s; }
@@ -388,6 +389,7 @@ h2 { margin: 0; font: 650 18px/1.3 Manrope, sans-serif; letter-spacing: -.35px; 
   .mining-copy { max-width: none; }
   .mining-copy h2 { font-size: 17px; }
   .mining-rig { height: 112px; margin-top: 4px; }
+  .mining-empty-state { top: 9px; right: 2%; width: min(250px, 88%); min-height: 76px; }
   .gpu-stack { top: 9px; right: 2%; width: min(250px, 88%); }
   .gpu-card { height: 29px; }
   .gpu-fan { width: 20px; height: 20px; }

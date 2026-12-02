@@ -8,6 +8,7 @@ const translations = {
     dashboardNotice: "Откройте мини-приложение через Telegram, чтобы оформить аренду.",
     miningShowcaseTitle: "Поток вычислений",
     miningShowcaseDescription: "Наблюдайте за потоком вычислений HashFlow.",
+    miningEmptyState: "Пока нет активных аренд. Арендуйте первый компьютер, чтобы запустить поток.",
     rentedDailyProfit: "Оценка доходности всех арендованных компьютеров · в день",
     earnedIncome: "Уже начислено",
     incomeForecastTitle: "Прогноз дохода на 7 дней",
@@ -125,6 +126,7 @@ const translations = {
     dashboardNotice: "Open the Mini App through Telegram to place a rental order.",
     miningShowcaseTitle: "Computing in motion",
     miningShowcaseDescription: "Watch the HashFlow computing stream.",
+    miningEmptyState: "No active rentals yet. Rent your first computer to start the stream.",
     rentedDailyProfit: "Estimated daily profitability of all rented computers",
     earnedIncome: "Already accrued",
     incomeForecastTitle: "7-day income forecast",
@@ -241,6 +243,7 @@ const translations = {
     dashboardNotice: "Відкрийте міні-застосунок через Telegram, щоб оформити оренду.",
     miningShowcaseTitle: "Потік обчислень",
     miningShowcaseDescription: "Спостерігайте за потоком обчислень HashFlow.",
+    miningEmptyState: "Поки немає активних оренд. Орендуйте перший комп'ютер, щоб запустити потік.",
     rentedDailyProfit: "Оцінка прибутковості всіх орендованих комп'ютерів · на день",
     earnedIncome: "Вже нараховано",
     incomeForecastTitle: "Прогноз доходу на 7 днів",
@@ -366,6 +369,7 @@ let withdrawalInProgress = false;
 let tonConnectUI = null;
 let checkoutInProgress = false;
 let loadedRentals = [];
+let rentalListLoaded = false;
 let rentalExpiryTimer;
 let currentDailyProfitNano = 0n;
 let dailyProfitForecastNano = Array(8).fill(0n);
@@ -457,6 +461,7 @@ function formatRentalDate(timestamp) {
 
 function renderRentals(rentals) {
   loadedRentals = rentals;
+  rentalListLoaded = true;
   updateRentedDailyProfit();
   const now = Math.floor(Date.now() / 1000);
   const currentRentals = rentals.filter((rental) => rental.end_at > now);
@@ -709,9 +714,11 @@ function updateRentedDailyProfit() {
 function renderMiningRig(activeRentals = loadedRentals.filter((rental) => rental.end_at > Date.now() / 1000)) {
   const rig = document.querySelector(".mining-rig");
   const stack = rig.querySelector(".gpu-stack");
+  const emptyState = rig.querySelector(".mining-empty-state");
   const computersById = new Map(
     [...computers, ...customComputers].map((computer) => [computer.id, computer]),
   );
+  emptyState.hidden = !rentalListLoaded || activeRentals.length > 0;
   const isMobile = window.matchMedia("(max-width: 680px)").matches;
   const cardHeight = isMobile ? 29 : 35;
   const top = isMobile ? 9 : 16;
