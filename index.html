@@ -88,13 +88,16 @@
                 <strong><span id="mining-earned-income">0</span> <small>TON</small></strong>
               </div>
             </div>
-            <div class="mining-rig" aria-hidden="true">
-              <div class="mining-grid"></div>
-              <div class="mining-particles"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-              <div class="mining-empty-state" hidden data-i18n="miningEmptyState">Пока нет активных аренд. Арендуйте первый компьютер, чтобы запустить поток.</div>
-              <div class="gpu-stack">
+            <div class="mining-rig">
+              <div class="mining-grid" aria-hidden="true"></div>
+              <div class="mining-particles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+              <div class="mining-empty-state" hidden>
+                <span data-i18n="miningEmptyState">Пока нет активных аренд. Арендуйте первый компьютер, чтобы запустить поток.</span>
+                <button class="mining-empty-action" data-tab="servers" data-i18n="rentFirstComputer">Арендовать первый компьютер</button>
               </div>
-              <div class="mining-base"></div>
+              <div class="gpu-stack" aria-hidden="true">
+              </div>
+              <div class="mining-base" aria-hidden="true"></div>
             </div>
             <div class="income-chart">
               <div class="income-chart-heading">
