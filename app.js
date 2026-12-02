@@ -8,7 +8,7 @@ const translations = {
     dashboardNotice: "Откройте мини-приложение через Telegram, чтобы оформить аренду.",
     miningShowcaseTitle: "Поток вычислений",
     miningShowcaseDescription: "Наблюдайте за потоком вычислений HashFlow.",
-    pauseMiningAnimation: "Приостановить анимацию", playMiningAnimation: "Запустить анимацию",
+    rentedDailyProfit: "Оценка доходности всех арендованных компьютеров · в день",
     liveDashboardNotice: "Оплата проверяется в сети TON. 30-дневный срок начинается после подтверждения перевода.",
     testBalance: "БАЛАНС НАГРАД", previewAvailable: "Вывод по заявке после проверки администратора", withdraw: "Вывести",
     profileFetchError: "Не удалось загрузить баланс: {error}", catalogFetchError: "Не удалось загрузить дополнительные компьютеры: {error}",
@@ -118,7 +118,7 @@ const translations = {
     dashboardNotice: "Open the Mini App through Telegram to place a rental order.",
     miningShowcaseTitle: "Computing in motion",
     miningShowcaseDescription: "Watch the HashFlow computing stream.",
-    pauseMiningAnimation: "Pause animation", playMiningAnimation: "Play animation",
+    rentedDailyProfit: "Estimated daily profitability of all rented computers",
     liveDashboardNotice: "Payments are checked on TON. The 30-day term starts after confirmation.",
     testBalance: "REWARDS BALANCE", previewAvailable: "Withdraw by request after admin review", withdraw: "Withdraw",
     profileFetchError: "Could not load balance: {error}", catalogFetchError: "Could not load additional computers: {error}",
@@ -227,7 +227,7 @@ const translations = {
     dashboardNotice: "Відкрийте міні-застосунок через Telegram, щоб оформити оренду.",
     miningShowcaseTitle: "Потік обчислень",
     miningShowcaseDescription: "Спостерігайте за потоком обчислень HashFlow.",
-    pauseMiningAnimation: "Призупинити анімацію", playMiningAnimation: "Запустити анімацію",
+    rentedDailyProfit: "Оцінка прибутковості всіх орендованих комп'ютерів · на день",
     liveDashboardNotice: "Оплату перевіряє мережа TON. 30-денний строк починається після підтвердження переказу.",
     testBalance: "БАЛАНС НАГОРОД", previewAvailable: "Виведення за заявкою після перевірки адміністратора", withdraw: "Вивести",
     profileFetchError: "Не вдалося завантажити баланс: {error}", catalogFetchError: "Не вдалося завантажити додаткові комп'ютери: {error}",
@@ -432,6 +432,7 @@ function formatRentalDate(timestamp) {
 
 function renderRentals(rentals) {
   loadedRentals = rentals;
+  updateRentedDailyProfit();
   const now = Math.floor(Date.now() / 1000);
   const currentRentals = rentals.filter((rental) => rental.end_at > now);
   const pendingAdmin = currentRentals.filter((rental) => rental.provisioning_status === "waiting_admin");
@@ -632,7 +633,26 @@ async function refreshCustomComputers() {
       },
       price: computer.price_ton,
     }));
+  updateRentedDailyProfit();
   renderServers(activeFilter);
+}
+
+function updateRentedDailyProfit() {
+  const activeRentals = loadedRentals.filter((rental) => rental.end_at > Math.floor(Date.now() / 1000));
+  const computersById = new Map(
+    [...computers, ...customComputers].map((computer) => [computer.id, computer]),
+  );
+  const totalNano = activeRentals.reduce((total, rental) => {
+    const computer = computersById.get(rental.computer_id);
+    const dailyProfitTon = computer?.daily_profit_ton ?? computer?.dailyProfitTon ?? "0";
+    if (typeof dailyProfitTon !== "string"
+      || !/^(?:0|[1-9]\d{0,7})(?:\.\d{1,9})?$/.test(dailyProfitTon)) {
+      return total;
+    }
+    const [whole, fraction = ""] = dailyProfitTon.split(".");
+    return total + BigInt(whole) * 1_000_000_000n + BigInt(fraction.padEnd(9, "0"));
+  }, 0n);
+  document.querySelector("#rented-daily-profit").textContent = formatNanoTon(totalNano.toString());
 }
 
 async function waitForPaymentConfirmation(orderId) {
@@ -1097,13 +1117,6 @@ document.addEventListener("click", (event) => {
   const action = actionButton.dataset.action;
 
   if (action === "close-modal") closeModal();
-  if (action === "mining-toggle") {
-    const showcase = document.querySelector("#mining-showcase");
-    const isPlaying = showcase.classList.toggle("is-paused") === false;
-    actionButton.setAttribute("aria-pressed", String(isPlaying));
-    actionButton.dataset.i18n = isPlaying ? "pauseMiningAnimation" : "playMiningAnimation";
-    actionButton.textContent = t(actionButton.dataset.i18n);
-  }
   if (action === "rent") {
     const computer = [...computers, ...customComputers]
       .find((item) => item.id === actionButton.dataset.server);

@@ -77,9 +77,10 @@ h2 { margin: 0; font: 650 18px/1.3 Manrope, sans-serif; letter-spacing: -.35px; 
 .mining-copy { position: relative; z-index: 2; max-width: 420px; }
 .mining-copy h2 { margin-bottom: 6px; color: #edf5e9; font-size: 19px; }
 .mining-copy p { max-width: 360px; margin-bottom: 13px; color: #9aa8a0; font-size: 10px; line-height: 1.5; }
-.mining-toggle { min-height: 31px; padding: 0 11px; border: 1px solid #475b43; border-radius: 7px; background: #1b291f; color: #c7e9ae; font-size: 10px; font-weight: 600; }
-.mining-toggle:hover { border-color: #87ad67; background: #243624; }
-.mining-toggle:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+.mining-profit { display: grid; gap: 4px; }
+.mining-profit > span { color: #9fb88c; font-size: 9px; line-height: 1.45; }
+.mining-profit strong { color: var(--green); font: 700 22px Manrope, sans-serif; letter-spacing: -.4px; }
+.mining-profit small { color: #a9bb9e; font: 600 10px "DM Sans", sans-serif; letter-spacing: 0; }
 .mining-rig { position: relative; width: 100%; height: 148px; perspective: 700px; }
 .mining-grid { position: absolute; inset: 4px -24px -24px 0; opacity: .4; background-image: linear-gradient(#80b76d16 1px, transparent 1px), linear-gradient(90deg, #80b76d16 1px, transparent 1px); background-size: 21px 21px; transform: perspective(150px) rotateX(56deg); transform-origin: bottom; mask-image: linear-gradient(transparent, #000 65%); }
 .gpu-stack { position: absolute; top: 16px; right: 4%; display: grid; width: min(230px, 94%); gap: 7px; transform: rotateY(-12deg) rotateX(4deg); transform-style: preserve-3d; }
@@ -100,7 +101,6 @@ h2 { margin: 0; font: 650 18px/1.3 Manrope, sans-serif; letter-spacing: -.35px; 
 @keyframes fan-spin { to { transform: rotate(360deg); } }
 @keyframes gpu-pulse { from { border-color: #3c5140; filter: brightness(.8); } to { border-color: #8eb873; filter: brightness(1.15); } }
 @keyframes hash-flow { 0% { left: 7%; opacity: 0; transform: translateY(8px) rotate(0); } 15% { opacity: .9; } 85% { opacity: .75; } 100% { left: 96%; opacity: 0; transform: translateY(-14px) rotate(180deg); } }
-.mining-showcase.is-paused .gpu-card, .mining-showcase.is-paused .gpu-fan, .mining-showcase.is-paused .mining-particles i { animation-play-state: paused; }
 
 .balance-card { position: relative; overflow: hidden; padding: 21px 23px 17px; border: 1px solid #303d2d; border-radius: 15px; background: radial-gradient(ellipse at 92% 10%, #2a3b24 0, transparent 38%), linear-gradient(120deg, #1a241b, #151d1a 67%, #19221c); }
 .balance-card::after { content: ""; position: absolute; width: 230px; height: 230px; top: -150px; right: 6%; border: 1px solid #b6f36b12; border-radius: 50%; box-shadow: 0 0 0 28px #b6f36b08, 0 0 0 56px #b6f36b05; pointer-events: none; }
