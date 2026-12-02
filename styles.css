@@ -150,6 +150,10 @@ h2 { margin: 0; font: 650 18px/1.3 Manrope, sans-serif; letter-spacing: -.35px; 
 .coin-icon { width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid #718a4b77; border-radius: 50%; background: #283522; color: var(--green); font-size: 22px; font-weight: 600; }
 .balance-bottom { padding-top: 20px; margin-top: 18px; border-top: 1px solid #ffffff12; }
 .balance-hint { color: #9aa397; font-size: 11px; }
+.balance-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px 14px; }
+.topup-presets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; margin: 14px 0 12px; }
+.topup-preset { min-height: 38px; border: 1px solid #5b744b; border-radius: 9px; background: linear-gradient(145deg, #26371f, #18241b); color: #c8eda2; font: 700 10px "DM Sans", sans-serif; }
+.topup-preset:hover { border-color: #8fbf65; background: #2c4024; }
 .text-button { padding: 0; border: 0; background: none; color: var(--green); font-size: 11px; font-weight: 600; }
 .text-button span { padding-left: 4px; font-size: 15px; }
 .section-heading { display: flex; align-items: end; justify-content: space-between; margin: 32px 0 15px; }
@@ -513,6 +517,9 @@ h2 { margin: 0; font: 650 18px/1.3 Manrope, sans-serif; letter-spacing: -.35px; 
   .preview-chip[role="img"] > span:not(:first-child) { display: none; }
   .balance-card { padding: 18px; }
   .balance-amount { font-size: 30px; }
+  .balance-bottom { align-items: flex-start; flex-direction: column; gap: 12px; }
+  .balance-actions { justify-content: flex-start; }
+  .topup-presets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stat-card { padding: 11px; }
   .stat-card strong { font-size: 17px; }
   .stat-note { font-size: 9px; }

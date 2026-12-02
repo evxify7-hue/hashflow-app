@@ -1239,6 +1239,92 @@ async function handleApi(request, env, origin) {
     }, 200, origin);
   }
 
+  if (path === "/api/deposits" && request.method === "POST") {
+    const user = await authenticateTelegram(request, env);
+    await requireCurrentConsent(user, env);
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      return json({ error: "Request body must be valid JSON." }, 400, origin);
+    }
+    if (!validTonAmount(body?.amountTon)) {
+      return json({ error: "Enter a valid deposit amount in TON." }, 400, origin);
+    }
+    const amountNano = toNano(String(body.amountTon));
+    if (BigInt(amountNano) < 1_000_000_000n) {
+      return json({ error: "The minimum deposit is 1 TON." }, 400, origin);
+    }
+    if (!env.TON_RECEIVER || !env.TONCENTER_API_KEY) {
+      return json({ error: "TON deposits are not configured on the server." }, 503, origin);
+    }
+    const now = Math.floor(Date.now() / 1000);
+    const id = crypto.randomUUID();
+    await env.DB.prepare(
+      `INSERT INTO deposits (
+         id, telegram_user_id, amount_nano, status,
+         created_at, expires_at
+       ) VALUES (?, ?, ?, 'pending', ?, ?)`,
+    ).bind(id, user.id, amountNano, now, now + ORDER_LIFETIME_SECONDS).run();
+    return json({
+      id,
+      amountNano,
+      recipient: env.TON_RECEIVER,
+      network: env.TON_NETWORK || "-239",
+      validUntil: now + ORDER_LIFETIME_SECONDS,
+    }, 201, origin);
+  }
+
+  const depositMatch = /^\/api\/deposits\/([0-9a-f-]{36})$/i.exec(path);
+  if (depositMatch && request.method === "GET") {
+    const user = await authenticateTelegram(request, env);
+    await requireCurrentConsent(user, env);
+    let deposit = await env.DB.prepare(
+      `SELECT id, telegram_user_id, amount_nano, status,
+              created_at, expires_at, paid_at, transaction_hash
+         FROM deposits WHERE id = ? AND telegram_user_id = ?`,
+    ).bind(depositMatch[1], user.id).first();
+    if (!deposit) return json({ error: "Deposit not found." }, 404, origin);
+    if (deposit.status === "pending") {
+      const payment = await findConfirmedPayment(deposit, env);
+      if (payment) {
+        await env.DB.batch([
+          env.DB.prepare(
+            `UPDATE deposits
+                SET status = 'paid', paid_at = ?, transaction_hash = ?
+              WHERE id = ? AND status = 'pending'`,
+          ).bind(payment.timestamp, payment.hash, deposit.id),
+          env.DB.prepare(
+            `UPDATE users
+                SET balance_nano = printf('%d', CAST(balance_nano AS INTEGER) + ?)
+              WHERE telegram_user_id = ?`,
+          ).bind(deposit.amount_nano, user.id),
+          env.DB.prepare(
+            `INSERT INTO balance_events (
+               id, telegram_user_id, previous_balance_nano, new_balance_nano, created_at
+             )
+             SELECT ?, telegram_user_id,
+                    printf('%d', CAST(balance_nano AS INTEGER) - ?),
+                    balance_nano, ?
+               FROM users WHERE telegram_user_id = ?`,
+          ).bind(crypto.randomUUID(), deposit.amount_nano, payment.timestamp, user.id),
+        ]);
+        deposit = await env.DB.prepare(
+          `SELECT id, telegram_user_id, amount_nano, status,
+                  created_at, expires_at, paid_at, transaction_hash
+             FROM deposits WHERE id = ? AND telegram_user_id = ?`,
+        ).bind(deposit.id, user.id).first();
+      } else if (deposit.expires_at + ORDER_SETTLEMENT_GRACE_SECONDS
+        < Math.floor(Date.now() / 1000)) {
+        await env.DB.prepare(
+          "UPDATE deposits SET status = 'expired' WHERE id = ? AND status = 'pending'",
+        ).bind(deposit.id).run();
+        deposit.status = "expired";
+      }
+    }
+    return json({ deposit }, 200, origin);
+  }
+
   if (path === "/api/orders" && request.method === "POST") {
     const user = await authenticateTelegram(request, env);
     await requireCurrentConsent(user, env);

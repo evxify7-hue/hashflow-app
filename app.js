@@ -20,6 +20,11 @@ const translations = {
     incomeChartAria: "Доход сейчас: {current} TON. Оценка через 7 дней: {forecast} TON. Текущая доходность: {daily} TON в день.",
     liveDashboardNotice: "Оплата проверяется в сети TON. 30-дневный срок начинается после подтверждения перевода.",
     testBalance: "БАЛАНС НАГРАД", previewAvailable: "Вывод по заявке после проверки администратора", withdraw: "Вывести",
+    topUpBalance: "Пополнить баланс", topUpAmount: "Сумма пополнения (TON)", topUpPay: "Пополнить через TON",
+    topUpTitle: "Пополнение баланса", topUpPreparing: "Создаем платежное сообщение…",
+    topUpWaiting: "Ожидаем подтверждение перевода в сети TON…",
+    topUpSuccess: "Баланс пополнен.",
+    topUpExpired: "Время на оплату истекло. Создайте новое пополнение.",
     profileFetchError: "Не удалось загрузить баланс: {error}", catalogFetchError: "Не удалось загрузить дополнительные компьютеры: {error}",
     overview: "ОБЗОР", yourStats: "Ваша статистика", allTime: "за всё время",
     graphicsCards: "Компьютеры", currentlyRented: "Сейчас арендовано", pcsRented: "Арендовано",
@@ -163,6 +168,11 @@ const translations = {
     incomeChartAria: "Income now: {current} TON. Estimated in 7 days: {forecast} TON. Current estimated rate: {daily} TON per day.",
     liveDashboardNotice: "Payments are checked on TON. The 30-day term starts after confirmation.",
     testBalance: "REWARDS BALANCE", previewAvailable: "Withdraw by request after admin review", withdraw: "Withdraw",
+    topUpBalance: "Top up balance", topUpAmount: "Deposit amount (TON)", topUpPay: "Pay with TON",
+    topUpTitle: "Top up balance", topUpPreparing: "Creating payment order…",
+    topUpWaiting: "Waiting for TON network confirmation…",
+    topUpSuccess: "Balance topped up.",
+    topUpExpired: "Payment time expired. Create a new deposit.",
     profileFetchError: "Could not load balance: {error}", catalogFetchError: "Could not load additional computers: {error}",
     overview: "OVERVIEW", yourStats: "Your statistics", allTime: "all time",
     graphicsCards: "Computers", currentlyRented: "Currently rented", pcsRented: "Rented",
@@ -305,6 +315,11 @@ const translations = {
     incomeChartAria: "Дохід зараз: {current} TON. Оцінка за 7 днів: {forecast} TON. Поточна прибутковість: {daily} TON на день.",
     liveDashboardNotice: "Оплату перевіряє мережа TON. 30-денний строк починається після підтвердження переказу.",
     testBalance: "БАЛАНС НАГОРОД", previewAvailable: "Виведення за заявкою після перевірки адміністратора", withdraw: "Вивести",
+    topUpBalance: "Поповнити баланс", topUpAmount: "Сума поповнення (TON)", topUpPay: "Поповнити через TON",
+    topUpTitle: "Поповнення балансу", topUpPreparing: "Створюємо платіжне повідомлення…",
+    topUpWaiting: "Очікуємо підтвердження переказу в мережі TON…",
+    topUpSuccess: "Баланс поповнено.",
+    topUpExpired: "Час оплати минув. Створіть нове поповнення.",
     profileFetchError: "Не вдалося завантажити баланс: {error}", catalogFetchError: "Не вдалося завантажити додаткові комп'ютери: {error}",
     overview: "ОГЛЯД", yourStats: "Ваша статистика", allTime: "за весь час",
     graphicsCards: "Комп'ютери", currentlyRented: "Зараз орендовано", pcsRented: "Орендовано",
@@ -1233,10 +1248,12 @@ function showModal(title, message, icon = "✦") {
   withdrawalStatusKey = "";
   document.querySelector("#withdrawal-form").hidden = true;
   document.querySelector("#payment-choice").hidden = true;
+  document.querySelector("#topup-form").hidden = true;
   document.querySelector("#modal-channel-link").hidden = true;
   document.querySelector("#withdrawal-confirm").hidden = false;
   document.querySelector("#withdrawal-form").reset();
   document.querySelector("#withdrawal-status").textContent = "";
+  document.querySelector("#topup-status").textContent = "";
   document.querySelector("#modal-title").textContent = title;
   document.querySelector("#modal-text").textContent = message;
   document.querySelector("#modal-icon").textContent = icon;
@@ -1257,6 +1274,19 @@ function showWithdrawalModal() {
   document.querySelector("#withdrawal-confirm").hidden = true;
   document.querySelector("#withdrawal-form").hidden = false;
   document.querySelector("#withdrawal-address").focus();
+}
+
+function showTopUpModal() {
+  if (!window.Telegram?.WebApp?.initData) {
+    showModal(t("modalRentTitle"), t("telegramRequired"), "!");
+    return;
+  }
+  showModal(t("topUpTitle"), t("topUpPreparing"), "₮");
+  activeModal = "topup";
+  document.querySelector("#withdrawal-confirm").hidden = true;
+  document.querySelector("#topup-form").hidden = false;
+  document.querySelector("#topup-amount").value = "10";
+  document.querySelector("#topup-amount").focus();
 }
 
 function closeModal() {
@@ -1675,6 +1705,7 @@ document.addEventListener("click", (event) => {
     }
   }
   if (action === "withdraw") showWithdrawalModal();
+  if (action === "topup") showTopUpModal();
   if (action === "wallet") {
     void Promise.resolve()
       .then(() => waitForTonWallet(getTonConnectUI()))
@@ -1684,6 +1715,73 @@ document.addEventListener("click", (event) => {
   if (action === "support") showModal(t("modalSupportTitle"), t("modalSupportText"), "?");
   if (action === "logout") showToast(t("toastLogout"));
   if (action === "copy") void copyReferral();
+});
+
+document.querySelectorAll("[data-topup]").forEach((button) => {
+  button.addEventListener("click", () => {
+    document.querySelector("#topup-amount").value = button.dataset.topup;
+  });
+});
+
+document.querySelector("#topup-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const amountText = form.elements.amount.value.trim();
+  const status = document.querySelector("#topup-status");
+  const submit = form.querySelector('button[type="submit"]');
+  status.textContent = "";
+  if (!/^(?:[1-9]\d{0,7})(?:\.\d{1,9})?$/.test(amountText)) {
+    status.textContent = t("topUpAmount");
+    form.elements.amount.focus();
+    return;
+  }
+  submit.disabled = true;
+  try {
+    const deposit = await apiRequest("/api/deposits", {
+      method: "POST",
+      body: { amountTon: amountText },
+    });
+    if (!deposit.id || !deposit.amountNano || !deposit.recipient || !deposit.network) {
+      throw new Error("Backend returned incomplete deposit details.");
+    }
+    const connector = getTonConnectUI();
+    await waitForTonWallet(connector);
+    const { beginCell } = await import("https://esm.sh/@ton/core@0.63.1?bundle");
+    const payload = beginCell()
+      .storeUint(0, 32)
+      .storeStringTail(`hashflow:${deposit.id}`)
+      .endCell()
+      .toBoc()
+      .toString("base64");
+    status.textContent = t("topUpWaiting");
+    await connector.sendTransaction({
+      validUntil: deposit.validUntil,
+      network: deposit.network,
+      messages: [{
+        address: deposit.recipient,
+        amount: deposit.amountNano,
+        payload,
+      }],
+    });
+    for (let attempt = 0; attempt < 36; attempt += 1) {
+      await new Promise((resolve) => window.setTimeout(resolve, 5000));
+      const response = await apiRequest(`/api/deposits/${encodeURIComponent(deposit.id)}`);
+      if (response.deposit.status === "paid") {
+        await refreshProfileBalance();
+        status.textContent = t("topUpSuccess");
+        submit.disabled = false;
+        return;
+      }
+      if (response.deposit.status === "expired") {
+        throw new Error(t("topUpExpired"));
+      }
+    }
+    status.textContent = t("topUpWaiting");
+  } catch (error) {
+    status.textContent = error instanceof Error ? error.message : t("topUpExpired");
+  } finally {
+    submit.disabled = false;
+  }
 });
 
 document.querySelector("#withdrawal-form").addEventListener("submit", async (event) => {
