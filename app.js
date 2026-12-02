@@ -87,6 +87,9 @@ const translations = {
     mainNavigation: "Основная навигация", home: "Главная", computers: "Компьютеры",
     referrals: "Рефералы", profile: "Профиль", close: "Закрыть", understood: "Понятно",
     modalRentTitle: "Оплата аренды", modalRentText: "Аренда и подтверждение оплаты пока не подключены.",
+    channelAnnouncementTitle: "Наш Telegram-канал",
+    channelAnnouncementText: "Подписывайтесь на наш Telegram-канал, чтобы следить за новостями и обновлениями HashFlow.",
+    channelAnnouncementLink: "Открыть Telegram-канал",
     consentTitle: "Добро пожаловать в HashFlow",
     consentIntro: "Перед продолжением подтвердите возраст и ознакомьтесь с пользовательским соглашением.",
     consentAge: "Мне исполнилось 18 лет.",
@@ -189,6 +192,9 @@ const translations = {
     mainNavigation: "Main navigation", home: "Home", computers: "Computers",
     referrals: "Referrals", profile: "Profile", close: "Close", understood: "Got it",
     modalRentTitle: "Rental payment", modalRentText: "Rentals and payment confirmation are not connected yet.",
+    channelAnnouncementTitle: "Our Telegram channel",
+    channelAnnouncementText: "Follow our Telegram channel for HashFlow news and updates.",
+    channelAnnouncementLink: "Open Telegram channel",
     modalWithdrawTitle: "TON withdrawal request", modalWithdrawText: "Your request will be sent to the administrator. The amount is reserved; after approval, TON is sent manually.",
     modalWalletTitle: "TON wallet", modalWalletText: "Wallet connection will be available after TonConnect setup and server-side payment verification.",
     modalSupportTitle: "Support", modalSupportText: "This prototype runs locally. Support contact details have not been set up.",
@@ -292,6 +298,9 @@ const translations = {
     mainNavigation: "Основна навігація", home: "Головна", computers: "Комп'ютери",
     referrals: "Реферали", profile: "Профіль", close: "Закрити", understood: "Зрозуміло",
     modalRentTitle: "Оплата оренди", modalRentText: "Оренду та підтвердження оплати ще не підключено.",
+    channelAnnouncementTitle: "Наш Telegram-канал",
+    channelAnnouncementText: "Підписуйтеся на наш Telegram-канал, щоб стежити за новинами та оновленнями HashFlow.",
+    channelAnnouncementLink: "Відкрити Telegram-канал",
     modalWithdrawTitle: "Заявка на виведення TON", modalWithdrawText: "Після надсилання заявку отримає адміністратор. Суму буде зарезервовано; після схвалення TON надішлють вручну.",
     modalWalletTitle: "TON-гаманець", modalWalletText: "Підключення гаманця з'явиться після налаштування TonConnect і серверної перевірки платежів.",
     modalSupportTitle: "Підтримка", modalSupportText: "Цей прототип працює локально. Контакт підтримки ще не налаштовано.",
@@ -832,6 +841,7 @@ function showModal(title, message, icon = "✦") {
   withdrawalStatusKey = "";
   document.querySelector("#withdrawal-form").hidden = true;
   document.querySelector("#payment-choice").hidden = true;
+  document.querySelector("#modal-channel-link").hidden = true;
   document.querySelector("#withdrawal-confirm").hidden = false;
   document.querySelector("#withdrawal-form").reset();
   document.querySelector("#withdrawal-status").textContent = "";
@@ -842,6 +852,11 @@ function showModal(title, message, icon = "✦") {
   modal.classList.add("open");
   modal.setAttribute("aria-hidden", "false");
   modal.querySelector(".modal-close").focus();
+}
+
+function showChannelAnnouncement() {
+  showModal(t("channelAnnouncementTitle"), t("channelAnnouncementText"), "↗");
+  document.querySelector("#modal-channel-link").hidden = false;
 }
 
 function showWithdrawalModal() {
@@ -911,6 +926,7 @@ document.querySelector("#consent-form").addEventListener("submit", async (event)
       body: { ageConfirmed: true, termsAccepted: true, termsVersion: currentTermsVersion },
     });
     closeConsentGate();
+    showChannelAnnouncement();
     await loadAuthenticatedAppData();
   } catch (error) {
     status.textContent = error instanceof Error ? error.message : t("consentError");
