@@ -213,14 +213,37 @@
           <div class="filter-row" role="group" aria-label="Фильтр компьютеров" data-i18n-aria="filterPcs">
             <button class="filter-chip selected" data-filter="all" aria-pressed="true" data-i18n="allPcs">Все компьютеры</button>
             <button class="filter-chip" data-filter="popular" aria-pressed="false" data-i18n="popular">Популярные</button>
+            <button class="filter-chip" data-filter="favorites" aria-pressed="false" data-i18n="favorites">Избранное</button>
             <button class="filter-chip" data-filter="budget" aria-pressed="false" data-i18n="budgetPcs">Бюджетные</button>
             <button class="filter-chip" data-filter="advanced" aria-pressed="false" data-i18n="advanced">Продвинутые</button>
           </div>
+          <div class="catalog-toolbar">
+            <label class="catalog-search">
+              <span class="sr-only" data-i18n="searchComputers">Поиск компьютеров</span>
+              <span class="catalog-search-icon" aria-hidden="true">⌕</span>
+              <input id="catalog-search" type="search" maxlength="80" autocomplete="off" data-i18n-placeholder="searchPlaceholder" placeholder="Модель, видеокарта, процессор…">
+            </label>
+            <label class="catalog-sort">
+              <span data-i18n="sortBy">Сортировка</span>
+              <select id="catalog-sort">
+                <option value="recommended" data-i18n="sortRecommended">Рекомендуемые</option>
+                <option value="price-asc" data-i18n="sortPriceAsc">Сначала дешевле</option>
+                <option value="price-desc" data-i18n="sortPriceDesc">Сначала дороже</option>
+                <option value="profit-desc" data-i18n="sortProfitDesc">Сначала выше доходность</option>
+              </select>
+            </label>
+          </div>
+          <p class="catalog-result-count" id="catalog-result-count" role="status" aria-live="polite"></p>
           <div class="notice">
             <span class="notice-icon" aria-hidden="true">i</span>
             <p data-i18n="catalogNotice">Оплата доступна через TON Connect в Telegram. Аренда длится 30 дней.</p>
           </div>
           <div class="catalog-list" id="catalog-list"></div>
+          <div class="catalog-empty-state" id="catalog-empty-state" hidden>
+            <span class="catalog-empty-icon" aria-hidden="true">⌕</span>
+            <p data-i18n="catalogNoResults">Ничего не найдено. Измените запрос или фильтры.</p>
+            <button class="outline-button" data-action="clear-catalog-filters" data-i18n="clearCatalogFilters">Сбросить фильтры</button>
+          </div>
         </section>
 
         <section class="view" id="referrals-view" aria-labelledby="referrals-title">

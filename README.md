@@ -1,6 +1,6 @@
 # HashFlow — Telegram Mini App
 
-The static frontend is hosted at `https://evxify7-hue.github.io/hashflow-app/`. It supports Russian, English, and Ukrainian, and the catalog contains 20 computer configurations. The catalog's "Popular" filter highlights selected built-in configurations as curated recommendations; it is not based on usage analytics.
+The static frontend is hosted at `https://evxify7-hue.github.io/hashflow-app/`. It supports Russian, English, and Ukrainian, and the catalog contains 20 computer configurations. The catalog's "Popular" filter highlights selected built-in configurations as curated recommendations; it is not based on usage analytics. Catalog search covers model names and specifications, sorting includes price and manually entered daily profitability, and favorites are saved locally in the current browser.
 
 ## Current deployment
 

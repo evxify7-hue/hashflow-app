@@ -53,6 +53,15 @@ const translations = {
     computersForMining: "ДОСТУПНЫЕ КОНФИГУРАЦИИ", pcCatalog: "Компьютеры для аренды",
     catalogSubtitle: "Выберите конфигурацию под свои задачи и бюджет.",
     filterPcs: "Фильтр компьютеров", popular: "Популярные", popularBadge: "Популярный",
+    favorites: "Избранное", searchComputers: "Поиск компьютеров",
+    searchPlaceholder: "Модель, видеокарта, процессор…", sortBy: "Сортировка",
+    sortRecommended: "Рекомендуемые", sortPriceAsc: "Сначала дешевле",
+    sortPriceDesc: "Сначала дороже", sortProfitDesc: "Сначала выше доходность",
+    catalogResultCount: "Найдено конфигураций: {count}",
+    catalogNoResults: "Ничего не найдено. Измените запрос или фильтры.",
+    clearCatalogFilters: "Сбросить фильтры",
+    addFavorite: "Добавить в избранное", removeFavorite: "Убрать из избранного",
+    favoritesSaveError: "Не удалось сохранить избранное на этом устройстве.",
     budgetPcs: "Бюджетные", advanced: "Продвинутые",
     catalogNotice: "Оплатите TON-кошельком через Telegram или внутренним балансом. Аренда длится 30 дней.",
     rent: "Арендовать", dailyProfit: "Оценочная доходность", profitabilityUnavailable: "Нет данных",
@@ -173,6 +182,15 @@ const translations = {
     computersForMining: "AVAILABLE CONFIGURATIONS", pcCatalog: "Computers for rent",
     catalogSubtitle: "Choose a configuration for your needs and budget.",
     filterPcs: "Filter computers", popular: "Popular", popularBadge: "Popular",
+    favorites: "Saved", searchComputers: "Search computers",
+    searchPlaceholder: "Model, graphics card, processor…", sortBy: "Sort by",
+    sortRecommended: "Recommended", sortPriceAsc: "Price: low to high",
+    sortPriceDesc: "Price: high to low", sortProfitDesc: "Highest estimated return",
+    catalogResultCount: "Configurations found: {count}",
+    catalogNoResults: "No matches found. Change your search or filters.",
+    clearCatalogFilters: "Clear filters",
+    addFavorite: "Add to favorites", removeFavorite: "Remove from favorites",
+    favoritesSaveError: "Could not save favorites on this device.",
     budgetPcs: "Budget", advanced: "Advanced",
     catalogNotice: "Pay with a TON wallet in Telegram or use your in-app balance. Rentals last 30 days.",
     rent: "Rent", dailyProfit: "Estimated profitability", profitabilityUnavailable: "No data",
@@ -292,6 +310,15 @@ const translations = {
     computersForMining: "ДОСТУПНІ КОНФІГУРАЦІЇ", pcCatalog: "Комп'ютери для оренди",
     catalogSubtitle: "Оберіть конфігурацію для своїх завдань і бюджету.",
     filterPcs: "Фільтр комп'ютерів", popular: "Популярні", popularBadge: "Популярний",
+    favorites: "Обране", searchComputers: "Пошук комп'ютерів",
+    searchPlaceholder: "Модель, відеокарта, процесор…", sortBy: "Сортування",
+    sortRecommended: "Рекомендовані", sortPriceAsc: "Спочатку дешевші",
+    sortPriceDesc: "Спочатку дорожчі", sortProfitDesc: "Спочатку вища дохідність",
+    catalogResultCount: "Знайдено конфігурацій: {count}",
+    catalogNoResults: "Нічого не знайдено. Змініть запит або фільтри.",
+    clearCatalogFilters: "Скинути фільтри",
+    addFavorite: "Додати до обраного", removeFavorite: "Вилучити з обраного",
+    favoritesSaveError: "Не вдалося зберегти обране на цьому пристрої.",
     budgetPcs: "Бюджетні", advanced: "Просунуті",
     catalogNotice: "Оплатіть TON-гаманцем через Telegram або внутрішнім балансом. Оренда триває 30 днів.",
     rent: "Орендувати", dailyProfit: "Орієнтовна прибутковість", profitabilityUnavailable: "Немає даних",
@@ -366,6 +393,8 @@ const tabs = ["dashboard", "servers", "referrals", "profile"];
 let toastTimer;
 let currentLanguage = "ru";
 let activeFilter = "all";
+let activeSort = "recommended";
+let favoriteComputerIds = loadFavoriteComputerIds();
 let currentTermsVersion = null;
 let consentInProgress = false;
 let activeModal = null;
@@ -384,6 +413,31 @@ let loadedReferralData = null;
 let loadedWithdrawals = [];
 let customComputers = [];
 let archivedComputerIds = new Set();
+
+function loadFavoriteComputerIds() {
+  try {
+    const savedFavorites = localStorage.getItem("hashflow-favorite-computers");
+    if (!savedFavorites) return new Set();
+    const parsedFavorites = JSON.parse(savedFavorites);
+    if (!Array.isArray(parsedFavorites) || parsedFavorites.some((id) => typeof id !== "string")) {
+      throw new TypeError("Saved favorites must be an array of computer IDs.");
+    }
+    return new Set(parsedFavorites);
+  } catch (error) {
+    console.warn("Could not load saved computer favorites.", error);
+    return new Set();
+  }
+}
+
+function saveFavoriteComputerIds() {
+  try {
+    localStorage.setItem("hashflow-favorite-computers", JSON.stringify([...favoriteComputerIds]));
+    return true;
+  } catch (error) {
+    console.warn("Could not save computer favorites.", error);
+    return false;
+  }
+}
 
 function t(key, replacements = {}) {
   let value = translations[currentLanguage][key] ?? translations.ru[key] ?? key;
@@ -964,6 +1018,9 @@ function applyLanguage(language) {
   document.querySelectorAll("[data-i18n]").forEach((element) => {
     element.textContent = t(element.dataset.i18n);
   });
+  document.querySelectorAll("[data-i18n-placeholder]").forEach((element) => {
+    element.placeholder = t(element.dataset.i18nPlaceholder);
+  });
   document.querySelectorAll("[data-i18n-aria]").forEach((element) => {
     element.setAttribute("aria-label", t(element.dataset.i18nAria));
   });
@@ -979,6 +1036,7 @@ function applyLanguage(language) {
     chip.classList.toggle("selected", selected);
     chip.setAttribute("aria-pressed", String(selected));
   });
+  document.querySelector("#catalog-sort").value = activeSort;
   renderServers(activeFilter);
   if (loadedRentals.length) renderRentals(loadedRentals);
   if (loadedReferralData) renderReferrals(loadedReferralData);
@@ -1166,18 +1224,59 @@ function escapeHtml(value) {
   })[character]);
 }
 
+function normalizeCatalogText(value) {
+  return String(value ?? "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase();
+}
+
+function getCatalogSearchText(computer) {
+  return [
+    computer.model,
+    `${t("gpuPcPrefix")} ${computer.model}`,
+    ...Object.values(computer.description ?? {}),
+    computer.gpu,
+    computer.cpu,
+    computer.ram,
+    computer.storage,
+    computer.power,
+    computer.price,
+    computer.daily_profit_ton,
+    computer.dailyProfitTon,
+  ].map(normalizeCatalogText).join(" ");
+}
+
 function renderServers(filter = "all") {
   const list = document.querySelector("#catalog-list");
+  const searchTerm = normalizeCatalogText(document.querySelector("#catalog-search").value.trim());
   const available = [...computers, ...customComputers]
     .filter((computer) => !archivedComputerIds.has(computer.id))
-    .filter((computer) => filter === "all"
-      || (filter === "popular" ? computer.popular === true : computer.filter === filter));
+    .filter((computer) => {
+      if (filter === "favorites") return favoriteComputerIds.has(computer.id);
+      if (filter === "popular") return computer.popular === true;
+      return filter === "all" || computer.filter === filter;
+    })
+    .filter((computer) => !searchTerm || getCatalogSearchText(computer).includes(searchTerm));
+  const priceOf = (computer) => Number.parseFloat(String(computer.price).replace(",", ".")) || 0;
+  const profitOf = (computer) => Number.parseFloat(String(
+    computer.daily_profit_ton ?? computer.dailyProfitTon ?? "0",
+  ).replace(",", ".")) || 0;
+  available.sort((first, second) => {
+    if (activeSort === "price-asc") return priceOf(first) - priceOf(second);
+    if (activeSort === "price-desc") return priceOf(second) - priceOf(first);
+    if (activeSort === "profit-desc") return profitOf(second) - profitOf(first);
+    return Number(second.popular === true) - Number(first.popular === true)
+      || priceOf(first) - priceOf(second);
+  });
+  document.querySelector("#catalog-result-count").textContent = t("catalogResultCount", {
+    count: available.length,
+  });
+  document.querySelector("#catalog-empty-state").hidden = available.length > 0;
   list.replaceChildren(...available.map((server) => {
     const color = escapeHtml(server.color);
     const id = escapeHtml(server.id);
     const model = escapeHtml(server.model);
     const description = escapeHtml(server.description[currentLanguage] || server.description.en);
     const price = escapeHtml(server.price);
+    const isFavorite = favoriteComputerIds.has(server.id);
     const dailyProfitTon = server.daily_profit_ton ?? server.dailyProfitTon ?? "0";
     const profitability = Number(dailyProfitTon) > 0
       ? `${escapeHtml(dailyProfitTon)} TON ${t("perDay")}`
@@ -1193,6 +1292,7 @@ function renderServers(filter = "all") {
           <span class="catalog-type">${server.filter === "budget" ? t("budgetPcs") : t("advanced")}</span>
           ${server.popular === true ? `<span class="catalog-type popular-tag">${t("popularBadge")}</span>` : ""}
         </div>
+        <button class="favorite-toggle${isFavorite ? " is-favorite" : ""}" data-action="toggle-favorite" data-server="${id}" aria-pressed="${isFavorite}" aria-label="${t(isFavorite ? "removeFavorite" : "addFavorite")}" title="${t(isFavorite ? "removeFavorite" : "addFavorite")}"><span aria-hidden="true">${isFavorite ? "★" : "☆"}</span></button>
         <h3>${t("gpuPcPrefix")} ${model}</h3>
         <p class="catalog-desc">${description}</p>
         <div class="catalog-specs">
@@ -1233,6 +1333,15 @@ document.querySelector("#language-select").addEventListener("change", (event) =>
   applyLanguage(event.target.value);
 });
 
+document.querySelector("#catalog-search").addEventListener("input", () => {
+  renderServers(activeFilter);
+});
+
+document.querySelector("#catalog-sort").addEventListener("change", (event) => {
+  activeSort = event.target.value;
+  renderServers(activeFilter);
+});
+
 document.addEventListener("click", (event) => {
   const tabButton = event.target.closest("[data-tab]");
   if (tabButton) {
@@ -1256,6 +1365,28 @@ document.addEventListener("click", (event) => {
   if (!actionButton) return;
   const action = actionButton.dataset.action;
 
+  if (action === "toggle-favorite") {
+    const computerId = actionButton.dataset.server;
+    if (favoriteComputerIds.has(computerId)) favoriteComputerIds.delete(computerId);
+    else favoriteComputerIds.add(computerId);
+    if (!saveFavoriteComputerIds()) showToast(t("favoritesSaveError"));
+    renderServers(activeFilter);
+    return;
+  }
+  if (action === "clear-catalog-filters") {
+    activeFilter = "all";
+    activeSort = "recommended";
+    document.querySelector("#catalog-search").value = "";
+    document.querySelector("#catalog-sort").value = activeSort;
+    document.querySelectorAll(".filter-chip").forEach((chip) => {
+      const selected = chip.dataset.filter === activeFilter;
+      chip.classList.toggle("selected", selected);
+      chip.setAttribute("aria-pressed", String(selected));
+    });
+    renderServers(activeFilter);
+    document.querySelector("#catalog-search").focus();
+    return;
+  }
   if (action === "close-modal") closeModal();
   if (action === "rent") {
     const computer = [...computers, ...customComputers]
