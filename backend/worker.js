@@ -830,6 +830,22 @@ async function handleApi(request, env, origin) {
     return json({ ok: true }, 200, origin);
   }
 
+  if (path === "/api/admin/login" && request.method === "POST") {
+    let body;
+    try { body = await request.json(); } catch { return json({ error: "Invalid JSON." }, 400, origin); }
+    const login = typeof body?.login === "string" ? body.login.trim() : "";
+    const password = typeof body?.password === "string" ? body.password : "";
+    const ownerLogin = env.ADMIN_LOGIN || "";
+    const ownerPassword = env.ADMIN_PASSWORD || "";
+    if (!ownerLogin || !ownerPassword || !env.ADMIN_SECRET) {
+      return json({ error: "Admin login is not configured." }, 503, origin);
+    }
+    const loginOk = safeEqual(encoder.encode(login), encoder.encode(ownerLogin));
+    const passwordOk = safeEqual(encoder.encode(password), encoder.encode(ownerPassword));
+    if (!loginOk || !passwordOk) return json({ error: "Incorrect login or password." }, 401, origin);
+    return json({ ok: true, token: env.ADMIN_SECRET }, 200, origin);
+  }
+
   if (path === "/api/admin/stats" && request.method === "GET") {
     if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
     const now = Math.floor(Date.now() / 1000);

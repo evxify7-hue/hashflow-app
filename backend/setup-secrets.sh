@@ -37,5 +37,7 @@ set_secret BOT_TOKEN
 set_secret TON_RECEIVER
 set_secret TONCENTER_API_KEY
 set_secret ADMIN_SECRET
+set_secret ADMIN_LOGIN
+set_secret ADMIN_PASSWORD
 
-printf 'All four Cloudflare secrets were submitted to Wrangler.\n'
+printf 'All required Cloudflare secrets were submitted to Wrangler.\n'

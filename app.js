@@ -1,4 +1,4 @@
-const state = { account: null, missions: [], gifts: [], orders: [], news: [], history: [], referrals: null, withdrawalDeadline: 0, withdrawalEnabled: true, withdrawalStartsAt: 0, language:"ru", terms: null };
+const state = { account: null, profile: null, missions: [], gifts: [], orders: [], news: [], history: [], referrals: null, withdrawalDeadline: 0, withdrawalEnabled: true, withdrawalStartsAt: 0, language:"ru", terms: null };
 
 function apiBase() {
   const value = window.APP_CONFIG?.apiBaseUrl?.trim();
@@ -33,33 +33,58 @@ function nanoToCoins(value) {
 }
 
 const appTranslations = {
-  ru:{welcome:"Привет",tap:"НАЖМИ",mine:"Майнинг",missions:"Миссии",news:"Новости",friends:"Друзья",gifts:"Подарки",settings:"Настройки",age:"Мне исполнилось 18 лет.",continue:"Продолжить",eyebrow:"НАЧНЁМ ПУТЬ В HASHFLOW",title:"Добро пожаловать!",intro:"Нажимайте, майните HFC и получайте Telegram-подарки. Сначала подтвердите правила аккаунта.",terms:"Я принимаю"},
-
-  en:{welcome:"Hello",tap:"TAP",mine:"Mining",missions:"Missions",news:"News",friends:"Friends",gifts:"Gifts",settings:"Settings",age:"I am at least 18 years old.",continue:"Continue",eyebrow:"START YOUR HASHFLOW JOURNEY",title:"Welcome!",intro:"Tap, mine HFC and exchange it for Telegram gifts. Please confirm the account rules first.",terms:"I accept"},
-
-  uk:{welcome:"Привіт",tap:"НАТИСНИ",mine:"Майнінг",missions:"Місії",news:"Новини",friends:"Друзі",gifts:"Подарунки",settings:"Налаштування",age:"Мені виповнилось 18 років.",continue:"Продовжити",eyebrow:"ПОЧНЕМО ПОДОРОЖ У HASHFLOW",title:"Ласкаво просимо!",intro:"Натискайте, майньте HFC і обмінюйте монети на подарунки Telegram. Спочатку підтвердьте правила акаунта.",terms:"Я приймаю"},
-
+  ru: {
+    welcome:"Привет", tap:"НАЖМИ", mining:"Майнинг", missions:"Миссии", news:"Новости", friends:"Друзья", gifts:"Подарки", settings:"Настройки", mainNavigation:"Основная навигация",
+    age:"Мне исполнилось 18 лет.", continue:"Продолжить", eyebrow:"НАЧНЁМ ПУТЬ В HASHFLOW", title:"Добро пожаловать!", intro:"Нажимайте, майните HFC и получайте Telegram-подарки. Сначала подтвердите правила аккаунта.", terms:"Я принимаю",
+    miner:"майнер", taps:"НАЖАТИЙ", yourBalance:"ВАШ БАЛАНС", mineAria:"Намайнить HashFlow coin", perTap:"ЗА НАЖАТИЕ", balanceHistory:"ДИНАМИКА БАЛАНСА", recentActivity:"Последние действия", balanceChartAria:"Динамика баланса HFC", totalMined:"Всего добыто", totalTaps:"Всего нажатий", activeMissions:"Активных миссий", quickStart:"БЫСТРЫЙ СТАРТ", nextMissions:"Следующие миссии", allMissions:"Все миссии →", tasks:"ЗАДАНИЯ", missionsIntro:"Выполняйте условия и забирайте награды в HashFlow coin.",
+    inviteFriend:"ПРИГЛАСИТЬ ДРУГА", referralProgram:"Реферальная программа", referralIntro:"Друг получает доступ к приложению, а вы навсегда получаете награду за каждого реферала.", personalLink:"ВАША ПЕРСОНАЛЬНАЯ ССЫЛКА", copy:"Копировать", friendsInvited:"Приглашено друзей", referralHfc:"Реферальные HFC", yourFriends:"ВАШИ ДРУЗЬЯ", inviteHistory:"История приглашений", communityTop:"ТОП КОМЬЮНИТИ", friendsRanking:"Рейтинг друзей", shop:"МАГАЗИН", telegramGifts:"Telegram-подарки", giftsIntro:"Обменивайте намайненный баланс на подарки. Заявки проверяются администратором.", history:"ИСТОРИЯ", myExchanges:"Мои обмены", hashflowFeed:"HASHFLOW ЛЕНТА", newsIntro:"Обновления проекта, акции и важные объявления.", whatsNew:"НОВОЕ В HASHFLOW", hashflowOpen:"Новый HashFlow уже открыт", hashflowOpenIntro:"Нажимайте кнопку, выполняйте миссии и обменивайте HFC на Telegram-подарки.",
+    myAccount:"МОЙ АККАУНТ", telegramAccount:"Telegram аккаунт", miningBalance:"МАЙНИНГ БАЛАНС", appLanguage:"Язык приложения", languageOptions:"Русский, English или Українська", nameAndTelegramId:"Имя и Telegram ID", telegramChannel:"Наш Telegram-канал", channelIntro:"Новости, обновления и анонсы", withdrawFunds:"Вывод средств", userAgreement:"Пользовательское соглашение", serviceRules:"Правила сервиса", close:"Закрыть", profileFallbackName:"HashFlow пользователь", withdrawalPrompt:"Нажмите, чтобы создать заявку",
+    missionEmptyTitle:"Миссий пока нет", missionEmptyText:"Администратор скоро добавит новые задания.", missionClaimed:"Получено", claim:"Получить", giftExchange:"Обменять", giftsSoon:"Подарки скоро появятся", noExchanges:"Обменов пока нет.", statusPending:"На проверке", statusApproved:"Одобрено", statusRejected:"Отклонено", statusFulfilled:"Выдано", telegramGift:"Telegram-подарок", noNewsTitle:"Обновлений пока нет", noNewsText:"Новые новости появятся в этой вкладке.", hashflowNews:"Новость HashFlow", noReferrals:"Ссылкой ещё никто не воспользовался.", friendCount:"{count} друзей", noUsername:"Имя пользователя не указано", noUser:"Пользователь", openTelegram:"Откройте приложение через Telegram", notAuthorized:"Не авторизовано", telegramUser:"Telegram аккаунт", openThroughTelegram:"Откройте через Telegram", copiedReferral:"Реферальная ссылка скопирована", referralUnavailable:"Ссылка появится после входа через Telegram", profileUnavailable:"Откройте приложение через Telegram", idCopied:"Telegram ID скопирован", withdrawDisabled:"Вывод временно выключен администратором", withdrawalStarts:"Начало вывода: {date}", withdrawalDeadline:"Дедлайн заявки: {date}", withdrawalAccepting:"Заявки принимаются администратором", rewardReceived:"Награда получена: +{amount} HFC", exchangeTitle:"Обменять подарок", exchangeDescription:"{title} стоит {price} HFC. Монеты будут зарезервированы до решения администратора.", exchangeSent:"Заявка отправлена на проверку", withdrawalTitle:"Вывод средств", withdrawalDescription:"Заявка проверяется администратором. Выплата выполняется вручную.", amountTon:"Сумма TON", recipientAddress:"TON-адрес получателя", sendRequest:"Отправить заявку", amountAndAddress:"Укажите сумму и TON-адрес", requestSent:"Заявка отправлена администратору", withdrawalStartsToast:"Вывод начнётся {date}", withdrawalExpired:"Дедлайн заявок на вывод истёк"
+  },
+  en: {
+    welcome:"Hello", tap:"TAP", mining:"Mining", missions:"Missions", news:"News", friends:"Friends", gifts:"Gifts", settings:"Settings", mainNavigation:"Main navigation",
+    age:"I am at least 18 years old.", continue:"Continue", eyebrow:"START YOUR HASHFLOW JOURNEY", title:"Welcome!", intro:"Tap, mine HFC and exchange it for Telegram gifts. Please confirm the account rules first.", terms:"I accept",
+    miner:"miner", taps:"TAPS", yourBalance:"YOUR BALANCE", mineAria:"Mine HashFlow coin", perTap:"PER TAP", balanceHistory:"BALANCE HISTORY", recentActivity:"Recent activity", balanceChartAria:"HFC balance history", totalMined:"Total mined", totalTaps:"Total taps", activeMissions:"Active missions", quickStart:"QUICK START", nextMissions:"Next missions", allMissions:"All missions →", tasks:"TASKS", missionsIntro:"Complete objectives and claim HashFlow coin rewards.",
+    inviteFriend:"INVITE A FRIEND", referralProgram:"Referral program", referralIntro:"Your friend gets access to the app, and you earn a permanent reward for every referral.", personalLink:"YOUR PERSONAL LINK", copy:"Copy", friendsInvited:"Friends invited", referralHfc:"Referral HFC", yourFriends:"YOUR FRIENDS", inviteHistory:"Invite history", communityTop:"COMMUNITY", friendsRanking:"Friends leaderboard", shop:"SHOP", telegramGifts:"Telegram gifts", giftsIntro:"Exchange your mined balance for gifts. Requests are reviewed by an administrator.", history:"HISTORY", myExchanges:"My exchanges", hashflowFeed:"HASHFLOW FEED", newsIntro:"Project updates, promotions and important announcements.", whatsNew:"WHAT'S NEW IN HASHFLOW", hashflowOpen:"The new HashFlow is live", hashflowOpenIntro:"Tap, complete missions and exchange HFC for Telegram gifts.",
+    myAccount:"MY ACCOUNT", telegramAccount:"Telegram account", miningBalance:"MINING BALANCE", appLanguage:"App language", languageOptions:"Russian, English or Ukrainian", nameAndTelegramId:"Name and Telegram ID", telegramChannel:"Our Telegram channel", channelIntro:"News, updates and announcements", withdrawFunds:"Withdraw funds", userAgreement:"User agreement", serviceRules:"Service rules", close:"Close", profileFallbackName:"HashFlow user", withdrawalPrompt:"Tap to create a request",
+    missionEmptyTitle:"No missions yet", missionEmptyText:"The administrator will add new tasks soon.", missionClaimed:"Claimed", claim:"Claim", giftExchange:"Exchange", giftsSoon:"Gifts are coming soon", noExchanges:"No exchanges yet.", statusPending:"Pending review", statusApproved:"Approved", statusRejected:"Rejected", statusFulfilled:"Fulfilled", telegramGift:"Telegram gift", noNewsTitle:"No updates yet", noNewsText:"New updates will appear here.", hashflowNews:"HashFlow news", noReferrals:"No one has used your link yet.", friendCount:"{count} friends", noUsername:"Username not provided", noUser:"User", openTelegram:"Open the app through Telegram", notAuthorized:"Not authorized", telegramUser:"Telegram account", openThroughTelegram:"Open through Telegram", copiedReferral:"Referral link copied", referralUnavailable:"Your link will appear after signing in through Telegram", profileUnavailable:"Open the app through Telegram", idCopied:"Telegram ID copied", withdrawDisabled:"Withdrawals are temporarily disabled by the administrator", withdrawalStarts:"Withdrawals start: {date}", withdrawalDeadline:"Request deadline: {date}", withdrawalAccepting:"Requests are reviewed by the administrator", rewardReceived:"Reward received: +{amount} HFC", exchangeTitle:"Exchange gift", exchangeDescription:"{title} costs {price} HFC. Coins will be reserved until the administrator reviews your request.", exchangeSent:"Request submitted for review", withdrawalTitle:"Withdraw funds", withdrawalDescription:"Your request will be reviewed by an administrator. Payouts are processed manually.", amountTon:"Amount in TON", recipientAddress:"Recipient TON address", sendRequest:"Submit request", amountAndAddress:"Enter an amount and TON address", requestSent:"Request sent to the administrator", withdrawalStartsToast:"Withdrawals start {date}", withdrawalExpired:"The withdrawal request deadline has passed"
+  },
+  uk: {
+    welcome:"Привіт", tap:"НАТИСНИ", mining:"Майнінг", missions:"Місії", news:"Новини", friends:"Друзі", gifts:"Подарунки", settings:"Налаштування", mainNavigation:"Основна навігація",
+    age:"Мені виповнилося 18 років.", continue:"Продовжити", eyebrow:"ПОЧНІМО ПОДОРОЖ У HASHFLOW", title:"Ласкаво просимо!", intro:"Натискайте, майніть HFC та обмінюйте монети на подарунки Telegram. Спочатку підтвердьте правила акаунта.", terms:"Я приймаю",
+    miner:"майнер", taps:"НАТИСКАНЬ", yourBalance:"ВАШ БАЛАНС", mineAria:"Майнити HashFlow coin", perTap:"ЗА НАТИСКАННЯ", balanceHistory:"ДИНАМІКА БАЛАНСУ", recentActivity:"Останні дії", balanceChartAria:"Динаміка балансу HFC", totalMined:"Усього намайнено", totalTaps:"Усього натискань", activeMissions:"Активні місії", quickStart:"ШВИДКИЙ СТАРТ", nextMissions:"Наступні місії", allMissions:"Усі місії →", tasks:"ЗАВДАННЯ", missionsIntro:"Виконуйте умови та отримуйте винагороди в HashFlow coin.",
+    inviteFriend:"ЗАПРОСИТИ ДРУГА", referralProgram:"Реферальна програма", referralIntro:"Друг отримає доступ до застосунку, а ви назавжди отримуватимете винагороду за кожного реферала.", personalLink:"ВАШЕ ОСОБИСТЕ ПОСИЛАННЯ", copy:"Копіювати", friendsInvited:"Запрошено друзів", referralHfc:"Реферальні HFC", yourFriends:"ВАШІ ДРУЗІ", inviteHistory:"Історія запрошень", communityTop:"СПІЛЬНОТА", friendsRanking:"Рейтинг друзів", shop:"КРАМНИЦЯ", telegramGifts:"Подарунки Telegram", giftsIntro:"Обмінюйте намайнений баланс на подарунки. Заявки перевіряє адміністратор.", history:"ІСТОРІЯ", myExchanges:"Мої обміни", hashflowFeed:"СТРІЧКА HASHFLOW", newsIntro:"Оновлення проєкту, акції та важливі оголошення.", whatsNew:"НОВЕ У HASHFLOW", hashflowOpen:"Новий HashFlow уже відкрито", hashflowOpenIntro:"Натискайте кнопку, виконуйте місії та обмінюйте HFC на подарунки Telegram.",
+    myAccount:"МІЙ АККАУНТ", telegramAccount:"Акаунт Telegram", miningBalance:"БАЛАНС МАЙНІНГУ", appLanguage:"Мова застосунку", languageOptions:"Русский, English або Українська", nameAndTelegramId:"Ім’я та Telegram ID", telegramChannel:"Наш Telegram-канал", channelIntro:"Новини, оновлення й анонси", withdrawFunds:"Виведення коштів", userAgreement:"Угода користувача", serviceRules:"Правила сервісу", close:"Закрити", profileFallbackName:"Користувач HashFlow", withdrawalPrompt:"Натисніть, щоб створити заявку",
+    missionEmptyTitle:"Місій поки немає", missionEmptyText:"Адміністратор незабаром додасть нові завдання.", missionClaimed:"Отримано", claim:"Отримати", giftExchange:"Обміняти", giftsSoon:"Подарунки скоро з’являться", noExchanges:"Обмінів поки немає.", statusPending:"На перевірці", statusApproved:"Схвалено", statusRejected:"Відхилено", statusFulfilled:"Видано", telegramGift:"Подарунок Telegram", noNewsTitle:"Оновлень поки немає", noNewsText:"Нові новини з’являться на цій вкладці.", hashflowNews:"Новина HashFlow", noReferrals:"Посиланням ще ніхто не скористався.", friendCount:"{count} друзів", noUsername:"Ім’я користувача не вказано", noUser:"Користувач", openTelegram:"Відкрийте застосунок через Telegram", notAuthorized:"Не авторизовано", telegramUser:"Акаунт Telegram", openThroughTelegram:"Відкрийте через Telegram", copiedReferral:"Реферальне посилання скопійовано", referralUnavailable:"Посилання з’явиться після входу через Telegram", profileUnavailable:"Відкрийте застосунок через Telegram", idCopied:"Telegram ID скопійовано", withdrawDisabled:"Адміністратор тимчасово вимкнув виведення коштів", withdrawalStarts:"Початок виведення: {date}", withdrawalDeadline:"Дедлайн заявки: {date}", withdrawalAccepting:"Заявки приймає адміністратор", rewardReceived:"Винагороду отримано: +{amount} HFC", exchangeTitle:"Обміняти подарунок", exchangeDescription:"{title} коштує {price} HFC. Монети буде зарезервовано до рішення адміністратора.", exchangeSent:"Заявку надіслано на перевірку", withdrawalTitle:"Виведення коштів", withdrawalDescription:"Заявку перевірить адміністратор. Виплати здійснюються вручну.", amountTon:"Сума TON", recipientAddress:"TON-адреса отримувача", sendRequest:"Надіслати заявку", amountAndAddress:"Укажіть суму й TON-адресу", requestSent:"Заявку надіслано адміністратору", withdrawalStartsToast:"Виведення почнеться {date}", withdrawalExpired:"Термін подання заявок на виведення минув"
+  }
 };
+
+function t(key, values = {}) {
+  const template = appTranslations[state.language]?.[key] || appTranslations.ru[key] || key;
+  return template.replace(/\{(\w+)\}/g, (_, name) => String(values[name] ?? ""));
+}
 
 function setAppLanguage(language) {
   const next = ["ru","en","uk"].includes(language) ? language : "ru";
   state.language = next;
   document.documentElement.lang = next;
+  document.title = next === "en" ? "HashFlow — Tap mining" : next === "uk" ? "HashFlow — Майнінг" : "HashFlow — тап майнинг";
   try { localStorage.setItem("hashflow-language", next); } catch {}
   ["app-language","settings-language","consent-language"].forEach((id) => {
     const select = document.querySelector(`#${id}`);
     if (select) select.value = next;
   });
   const text = appTranslations[next];
+  document.querySelectorAll("[data-i18n]").forEach((element) => {
+    element.textContent = text[element.dataset.i18n] || appTranslations.ru[element.dataset.i18n] || element.textContent;
+  });
+  document.querySelectorAll("[data-i18n-aria]").forEach((element) => {
+    element.setAttribute("aria-label", text[element.dataset.i18nAria] || appTranslations.ru[element.dataset.i18nAria] || "");
+  });
   const welcomePrefix = document.querySelector("#welcome-prefix");
   if (welcomePrefix) welcomePrefix.textContent = text.welcome;
   const tapSmall = document.querySelector(".mine-button-core small");
   if (tapSmall) tapSmall.textContent = text.tap;
-  const navLabels = {mine:text.mine,missions:text.missions,news:text.news,referrals:text.friends,gifts:text.gifts,profile:text.settings};
-  document.querySelectorAll("[data-view]").forEach((button) => {
-    const label = button.querySelector("span:last-child");
-    if (label) label.textContent = navLabels[button.dataset.view] || label.textContent;
-  });
   const ageText = document.querySelector("#consent-age-text") || document.querySelector("#consent-age + span");
   if (ageText) ageText.textContent = text.age;
   const consentSubmit = document.querySelector("#consent-submit");
@@ -69,7 +94,14 @@ function setAppLanguage(language) {
   const consentIntro=document.querySelector("#consent-intro");if(consentIntro)consentIntro.textContent=text.intro;
   const consentTermsText=document.querySelector("#consent-terms-text");if(consentTermsText)consentTermsText.childNodes[0].nodeValue=`${text.terms} `;
   const termsLink=document.querySelector("#consent-terms-text a");if(termsLink)termsLink.href=`./terms.html?lang=${next}`;
+  if(termsLink)termsLink.textContent=text.userAgreement;
   const termsSettingLink=document.querySelector(".settings-list a[href*=\"terms.html\"]");if(termsSettingLink)termsSettingLink.href=`./terms.html?lang=${next}`;
+  renderProfile();
+  updateWithdrawalNote();
+  if (document.querySelector("#mission-list")) renderMissions();
+  if (document.querySelector("#gift-grid")) renderGifts();
+  if (document.querySelector("#news-list")) renderNews();
+  if (state.referrals) renderReferrals();
 }
 
 function toast(message) {
@@ -90,15 +122,16 @@ function missionCard(mission) {
   const current = mission.progress || 0;
   const target = Number(mission.target) || 1;
   const percent = Math.min(100, Math.round((current / target) * 100));
-  const title = mission.title_ru || mission.title_en || "Миссия";
-  const description = mission.description_ru || mission.description_en || "Выполните условие миссии.";
+  const suffix = state.language === "uk" ? "uk" : state.language === "en" ? "en" : "ru";
+  const title = mission[`title_${suffix}`] || mission.title_ru || mission.title_en || t("missions");
+  const description = mission[`description_${suffix}`] || mission.description_ru || mission.description_en || t("missionsIntro");
   const card = document.createElement("article");
   card.className = `mission-card${mission.claimed ? " completed" : ""}`;
   card.innerHTML = `<h3></h3><p></p><div class="mission-progress"><span style="width:${percent}%"></span></div><div class="mission-meta"><strong>+${nanoToCoins(mission.reward_nano)} HFC</strong><button type="button" ${mission.claimed || current < target ? "disabled" : ""}></button></div>`;
   card.querySelector("h3").textContent = title;
   card.querySelector("p").textContent = description;
   const button = card.querySelector("button");
-  button.textContent = mission.claimed ? "Получено" : current >= target ? "Получить" : `${Math.min(current, target)} / ${target}`;
+  button.textContent = mission.claimed ? t("missionClaimed") : current >= target ? t("claim") : `${Math.min(current, target)} / ${target}`;
   button.addEventListener("click", () => claimMission(mission.id));
   return card;
 }
@@ -109,7 +142,12 @@ function renderMissions() {
   list.replaceChildren();
   preview.replaceChildren();
   if (!state.missions.length) {
-    list.innerHTML = '<article class="mission-card"><h3>Миссий пока нет</h3><p>Администратор скоро добавит новые задания.</p></article>';
+    const empty = document.createElement("article");
+    empty.className = "mission-card";
+    empty.innerHTML = "<h3></h3><p></p>";
+    empty.querySelector("h3").textContent = t("missionEmptyTitle");
+    empty.querySelector("p").textContent = t("missionEmptyText");
+    list.append(empty);
   }
   state.missions.forEach((mission, index) => {
     list.append(missionCard(mission));
@@ -121,10 +159,11 @@ function renderMissions() {
 function giftCard(gift) {
   const card = document.createElement("article");
   card.className = "gift-card";
-  card.innerHTML = '<div class="gift-art"></div><h3></h3><div class="gift-price"><strong></strong><button type="button">Обменять</button></div>';
+  card.innerHTML = '<div class="gift-art"></div><h3></h3><div class="gift-price"><strong></strong><button type="button"></button></div>';
   card.querySelector(".gift-art").textContent = gift.emoji || "🎁";
   card.querySelector("h3").textContent = gift.title;
   card.querySelector("strong").textContent = `${nanoToCoins(gift.price_nano)} HFC`;
+  card.querySelector("button").textContent = t("giftExchange");
   card.querySelector("button").addEventListener("click", () => openGiftModal(gift));
   return card;
 }
@@ -132,17 +171,17 @@ function giftCard(gift) {
 function renderGifts() {
   const grid = document.querySelector("#gift-grid");
   grid.replaceChildren();
-  if (!state.gifts.length) grid.innerHTML = '<article class="gift-card"><div class="gift-art">🎁</div><h3>Подарки скоро появятся</h3></article>';
+  if (!state.gifts.length) grid.innerHTML = `<article class="gift-card"><div class="gift-art">🎁</div><h3>${t("giftsSoon")}</h3></article>`;
   state.gifts.forEach((gift) => grid.append(giftCard(gift)));
   const list = document.querySelector("#gift-orders");
   list.replaceChildren();
-  if (!state.orders.length) list.innerHTML = '<p class="page-subtitle">Обменов пока нет.</p>';
-  const labels = { pending: "На проверке", approved: "Одобрено", rejected: "Отклонено", fulfilled: "Выдано" };
+  if (!state.orders.length) list.textContent = t("noExchanges");
+  const labels = { pending: t("statusPending"), approved: t("statusApproved"), rejected: t("statusRejected"), fulfilled: t("statusFulfilled") };
   state.orders.forEach((order) => {
     const row = document.createElement("article");
     row.className = "order-row";
     row.innerHTML = '<strong></strong><span></span>';
-    row.querySelector("strong").textContent = state.gifts.find((gift) => gift.id === order.gift_id)?.title || "Telegram-подарок";
+    row.querySelector("strong").textContent = state.gifts.find((gift) => gift.id === order.gift_id)?.title || t("telegramGift");
     row.querySelector("span").textContent = `${labels[order.status] || order.status} · ${nanoToCoins(order.price_nano)} HFC`;
     list.append(row);
   });
@@ -152,15 +191,16 @@ function renderNews() {
   const list = document.querySelector("#news-list");
   list.replaceChildren();
   if (!state.news.length) {
-    list.innerHTML = '<article class="news-card"><span class="news-card-date">HashFlow</span><h3>Обновлений пока нет</h3><p>Новые новости появятся в этой вкладке.</p></article>';
+    list.innerHTML = `<article class="news-card"><span class="news-card-date">HashFlow</span><h3>${t("noNewsTitle")}</h3><p>${t("noNewsText")}</p></article>`;
   }
   state.news.forEach((item) => {
     const card = document.createElement("article");
     card.className = "news-card";
     card.innerHTML = '<span class="news-card-date"></span><h3></h3><p></p>';
-    card.querySelector(".news-card-date").textContent = new Date((item.published_at || 0) * 1000).toLocaleDateString("ru-RU", { day: "numeric", month:"long" });
-    card.querySelector("h3").textContent = item.title_ru || item.title_en || "Новость HashFlow";
-    card.querySelector("p").textContent = item.text_ru || item.text_en || "";
+    card.querySelector(".news-card-date").textContent = new Date((item.published_at || 0) * 1000).toLocaleDateString(state.language, { day: "numeric", month:"long" });
+    const suffix = state.language === "uk" ? "uk" : state.language === "en" ? "en" : "ru";
+    card.querySelector("h3").textContent = item[`title_${suffix}`] || item.title_ru || item.title_en || t("hashflowNews");
+    card.querySelector("p").textContent = item[`text_${suffix}`] || item.text_ru || item.text_en || "";
     list.append(card);
   });
 }
@@ -197,7 +237,7 @@ function renderReferrals() {
   const list = document.querySelector("#referral-list");
   list.replaceChildren();
   if (!state.referrals.referrals?.length) {
-    list.innerHTML = '<article class="referral-empty">Ссылкой ещё никто не воспользовался.</article>';
+    list.textContent = t("noReferrals");
   }
   const leaderboard = document.querySelector("#referral-leaderboard");
   leaderboard.replaceChildren();
@@ -209,7 +249,7 @@ function renderReferrals() {
     row.querySelector(".leaderboard-place").textContent = String(index + 1).padStart(2, "0");
     row.querySelector(".leaderboard-avatar").textContent = name.charAt(0).toUpperCase();
     row.querySelector("div strong").textContent = name;
-    row.querySelector("small").textContent = `${item.referral_count} друзей`;
+    row.querySelector("small").textContent = t("friendCount", { count: item.referral_count });
     row.querySelector("b").textContent = `${nanoToCoins(item.earned_nano)} HFC`;
     leaderboard.append(row);
   });
@@ -220,7 +260,7 @@ function renderReferrals() {
     row.innerHTML = '<span class="referral-row-avatar"></span><div><strong></strong><small></small></div><b></b>';
     row.querySelector(".referral-row-avatar").textContent = name.charAt(0).toUpperCase();
     row.querySelector("strong").textContent = name;
-    row.querySelector("small").textContent = new Date(item.created_at * 1000).toLocaleDateString("ru-RU", { day:"numeric", month:"long" });
+    row.querySelector("small").textContent = new Date(item.created_at * 1000).toLocaleDateString(state.language, { day:"numeric", month:"long" });
     row.querySelector("b").textContent = `+${nanoToCoins(state.referrals.rewardNano)} HFC`;
     list.append(row);
   });
@@ -236,6 +276,36 @@ function renderAccount() {
   document.querySelector("#total-taps").textContent = String(state.account.taps_total);
   document.querySelector("#tap-count").textContent = String(state.account.taps_total);
   renderBalanceChart();
+}
+
+function renderProfile() {
+  if (!state.profile) return;
+  const telegramUser = window.Telegram?.WebApp?.user;
+  const firstName = telegramUser?.first_name || state.profile.first_name;
+  const lastName = telegramUser?.last_name || state.profile.last_name;
+  const username = telegramUser?.username || state.profile.telegram_username;
+  const userId = telegramUser?.id || state.profile.telegram_user_id;
+  const fullName = [firstName, lastName].filter(Boolean).join(" ");
+  const displayName = fullName || (username ? `@${username}` : t("noUser"));
+  document.querySelector("#welcome-name").textContent = fullName || username || t("miner");
+  document.querySelector("#welcome-prefix").textContent = telegramUser ? t("welcome") : "HashFlow";
+  document.querySelector("#profile-name").textContent = fullName || (username ? `@${username}` : `HashFlow ${t("noUser").toLowerCase()}`);
+  document.querySelector("#profile-avatar").textContent = displayName.charAt(0).toUpperCase();
+  document.querySelector("#profile-id").textContent = username ? `@${username}` : t("telegramAccount");
+  document.querySelector("#profile-username").textContent = username ? `@${username}` : t("noUsername");
+  document.querySelector("#profile-telegram-id").textContent = userId ? `${displayName} · ID ${userId}` : t("openThroughTelegram");
+}
+
+function updateWithdrawalNote() {
+  const note = document.querySelector("#withdraw-note");
+  if (!note || !state.account) return;
+  note.textContent = !state.withdrawalEnabled
+    ? t("withdrawDisabled")
+    : state.withdrawalStartsAt > Math.floor(Date.now() / 1000)
+      ? t("withdrawalStarts", { date: new Date(state.withdrawalStartsAt * 1000).toLocaleString(state.language) })
+      : state.withdrawalDeadline
+        ? t("withdrawalDeadline", { date: new Date(state.withdrawalDeadline * 1000).toLocaleString(state.language) })
+        : t("withdrawalAccepting");
 }
 
 async function refresh() {
@@ -259,18 +329,11 @@ async function refresh() {
     renderMissions();
     renderGifts();
     document.querySelector("#tap-reward").textContent = `+${nanoToCoins(data.tapRewardNano)} HFC`;
-    const deadline = Number(data.withdrawalDeadline || 0);
-    state.withdrawalDeadline = deadline;
+    state.withdrawalDeadline = Number(data.withdrawalDeadline || 0);
     state.withdrawalEnabled = data.withdrawalEnabled !== false;
     state.withdrawalStartsAt = Number(data.withdrawalStartsAt || 0);
     document.querySelector("#withdraw-button").disabled = data.withdrawalEnabled === false;
-    document.querySelector("#withdraw-note").textContent = data.withdrawalEnabled === false
-      ? "Вывод временно выключен администратором"
-      : Number(data.withdrawalStartsAt || 0) > Math.floor(Date.now() / 1000)
-        ? `Начало вывода: ${new Date(Number(data.withdrawalStartsAt) * 1000).toLocaleString("ru-RU")}`
-        : deadline
-      ? `Дедлайн заявки: ${new Date(deadline * 1000).toLocaleString("ru-RU")}`
-          : "Заявки принимаются администратором";
+    updateWithdrawalNote();
   } catch (error) {
     toast(error.message);
   }
@@ -282,7 +345,7 @@ async function claimMission(id) {
     state.account = data.account;
     renderAccount();
     await refresh();
-    toast(`Награда получена: +${nanoToCoins(data.rewardNano)} HFC`);
+    toast(t("rewardReceived", { amount: nanoToCoins(data.rewardNano) }));
   } catch (error) { toast(error.message); }
 }
 
@@ -336,11 +399,11 @@ function openModal(title, text, confirmText, confirm) {
 function closeModal() { document.querySelector("#modal").setAttribute("aria-hidden", "true"); }
 
 function openGiftModal(gift) {
-  openModal("Обменять подарок", `${gift.title} стоит ${nanoToCoins(gift.price_nano)} HFC. Монеты будут зарезервированы до решения администратора.`, "Обменять", async () => {
+  openModal(t("exchangeTitle"), t("exchangeDescription", { title: gift.title, price: nanoToCoins(gift.price_nano) }), t("giftExchange"), async () => {
     try {
       await api(`/api/gifts/${encodeURIComponent(gift.id)}/exchange`, { method: "POST", body: {} });
       closeModal();
-      toast("Заявка отправлена на проверку");
+      toast(t("exchangeSent"));
       await refresh();
     } catch (error) { toast(error.message); }
   });
@@ -348,35 +411,35 @@ function openGiftModal(gift) {
 
 function openWithdrawalModal() {
   if (!state.withdrawalEnabled) {
-    toast("Вывод временно выключен администратором");
+    toast(t("withdrawDisabled"));
     return;
   }
   if (state.withdrawalStartsAt > 0 && Math.floor(Date.now() / 1000) < state.withdrawalStartsAt) {
-    toast(`Вывод начнётся ${new Date(state.withdrawalStartsAt * 1000).toLocaleString("ru-RU")}`);
+    toast(t("withdrawalStartsToast", { date: new Date(state.withdrawalStartsAt * 1000).toLocaleString(state.language) }));
     return;
   }
   if (state.withdrawalDeadline > 0 && Math.floor(Date.now() / 1000) > state.withdrawalDeadline) {
-    toast("Дедлайн заявок на вывод истёк");
+    toast(t("withdrawalExpired"));
     return;
   }
-  document.querySelector("#modal-title").textContent = "Вывод средств";
+  document.querySelector("#modal-title").textContent = t("withdrawalTitle");
   document.querySelector("#modal-text").innerHTML =
-    '<p>Заявка проверяется администратором. Выплата выполняется вручную.</p>' +
-    '<label class="form-field"><span>Сумма TON</span><input id="withdraw-amount" type="number" min="15" step="0.000000001" required /></label>' +
-    '<label class="form-field"><span>TON-адрес получателя</span><input id="withdraw-address" maxlength="100" required /></label>';
+    `<p>${t("withdrawalDescription")}</p>` +
+    `<label class="form-field"><span>${t("amountTon")}</span><input id="withdraw-amount" type="number" min="15" step="0.000000001" required /></label>` +
+    `<label class="form-field"><span>${t("recipientAddress")}</span><input id="withdraw-address" maxlength="100" required /></label>`;
   const button = document.querySelector("#modal-confirm");
-  button.textContent = "Отправить заявку";
+  button.textContent = t("sendRequest");
   button.onclick = async () => {
     const amountTon = document.querySelector("#withdraw-amount").value;
     const address = document.querySelector("#withdraw-address").value.trim();
     if (!amountTon || !address) {
-      toast("Укажите сумму и TON-адрес");
+      toast(t("amountAndAddress"));
       return;
     }
     try {
       await api("/api/withdrawals", { method: "POST", body: { amountTon, address } });
       closeModal();
-      toast("Заявка отправлена администратору");
+      toast(t("requestSent"));
     } catch (error) { toast(error.message); }
   };
   document.querySelector("#modal").setAttribute("aria-hidden", "false");
@@ -397,27 +460,28 @@ async function setupConsent() {
     const profile = await api("/api/profile", { method: "POST", body: {} });
     gate.hidden = true;
     const backendProfile = profile.profile;
+    state.profile = backendProfile;
     const telegram = window.Telegram?.WebApp;
     if (telegram?.user) {
       const name = [telegram.user.first_name, telegram.user.last_name].filter(Boolean).join(" ");
-      document.querySelector("#welcome-name").textContent = name || telegram.user.username || "майнер";
-      document.querySelector("#welcome-prefix").textContent = "Привет";
-      document.querySelector("#profile-name").textContent = name || (telegram.user.username ? `@${telegram.user.username}` : "HashFlow пользователь");
+      document.querySelector("#welcome-name").textContent = name || telegram.user.username || t("miner");
+      document.querySelector("#welcome-prefix").textContent = t("welcome");
+      document.querySelector("#profile-name").textContent = name || (telegram.user.username ? `@${telegram.user.username}` : `HashFlow ${t("noUser").toLowerCase()}`);
       document.querySelector("#profile-avatar").textContent = (name || telegram.user.username || "H").charAt(0).toUpperCase();
-      document.querySelector("#profile-id").textContent = `Telegram аккаунт · @${telegram.user.username || "пользователь"}`;
-      document.querySelector("#profile-username").textContent = telegram.user.username ? `@${telegram.user.username}` : "Имя пользователя не указано";
-      document.querySelector("#profile-telegram-id").textContent = `${name || telegram.user.username || "Пользователь"} · ID ${telegram.user.id}`;
+      document.querySelector("#profile-id").textContent = `${t("telegramUser")} · @${telegram.user.username || t("noUser").toLowerCase()}`;
+      document.querySelector("#profile-username").textContent = telegram.user.username ? `@${telegram.user.username}` : t("noUsername");
+      document.querySelector("#profile-telegram-id").textContent = `${name || telegram.user.username || t("noUser")} · ID ${telegram.user.id}`;
     } else {
-      document.querySelector("#welcome-name").textContent = "майнер";
+      document.querySelector("#welcome-name").textContent = t("miner");
       document.querySelector("#welcome-prefix").textContent = "HashFlow";
       const fallbackName = [backendProfile?.first_name, backendProfile?.last_name].filter(Boolean).join(" ")
-        || (backendProfile?.telegram_username ? `@${backendProfile.telegram_username}` : "Пользователь");
+        || (backendProfile?.telegram_username ? `@${backendProfile.telegram_username}` : t("noUser"));
       document.querySelector("#profile-name").textContent = fallbackName;
-      document.querySelector("#profile-id").textContent = backendProfile?.telegram_username ? `@${backendProfile.telegram_username}` : "Telegram аккаунт";
-      document.querySelector("#profile-username").textContent = backendProfile?.telegram_username ? `@${backendProfile.telegram_username}` : "Имя пользователя не указано";
+      document.querySelector("#profile-id").textContent = backendProfile?.telegram_username ? `@${backendProfile.telegram_username}` : t("telegramAccount");
+      document.querySelector("#profile-username").textContent = backendProfile?.telegram_username ? `@${backendProfile.telegram_username}` : t("noUsername");
       document.querySelector("#profile-telegram-id").textContent = backendProfile?.telegram_user_id
         ? `${fallbackName} · ID ${backendProfile.telegram_user_id}`
-        : "Откройте через Telegram";
+        : t("openThroughTelegram");
     }
   } catch (error) {
     gate.hidden = false;
@@ -452,16 +516,16 @@ window.addEventListener("DOMContentLoaded", async () => {
   document.querySelector("#mine-button").addEventListener("click", tap);
   document.querySelector("#copy-referral-link").addEventListener("click", async () => {
     const link = document.querySelector("#referral-link").textContent;
-    if (!link.startsWith("https://")) { toast("Ссылка появится после входа через Telegram"); return; }
-    try { await navigator.clipboard.writeText(link); toast("Реферальная ссылка скопирована"); }
+    if (!link.startsWith("https://")) { toast(t("referralUnavailable")); return; }
+    try { await navigator.clipboard.writeText(link); toast(t("copiedReferral")); }
     catch { toast(link); }
   });
   document.querySelector("#copy-profile-id").addEventListener("click", async () => {
     const text = document.querySelector("#profile-telegram-id").textContent;
     const match = /(?:ID\s*)?(\d{5,})/.exec(text);
-    if (!match) { toast("Откройте приложение через Telegram"); return; }
-    try { await navigator.clipboard.writeText(match[1]); toast("Telegram ID скопирован"); }
-    catch { toast(id); }
+    if (!match) { toast(t("profileUnavailable")); return; }
+    try { await navigator.clipboard.writeText(match[1]); toast(t("idCopied")); }
+    catch { toast(match[1]); }
   });
   document.querySelectorAll("[data-view]").forEach((button) => button.addEventListener("click", () => navigate(button.dataset.view)));
   document.querySelectorAll("[data-view-link]").forEach((button) => button.addEventListener("click", () => navigate(button.dataset.viewLink)));
