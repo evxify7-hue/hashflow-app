@@ -65,7 +65,39 @@ async function loadSettings(){
   } catch (error) { status.textContent = error.message; }
 }
 
-async function loadAll(){await Promise.all([loadStats(),loadMissions(),loadGifts(),loadGiftOrders(),loadWithdrawals(),loadUsers(),loadSettings()])}
+async function loadNews(){
+  const data = await request("/api/admin/news");
+  const list = document.querySelector("#news-admin-list");
+  list.replaceChildren();
+  data.news.forEach((item) => {
+    const card = document.createElement("article");
+    card.className = "admin-news-card";
+    card.innerHTML = '<div><strong></strong><span></span></div><div class="admin-card-actions"><button class="secondary-button" type="button">Редактировать</button><button class="secondary-button" type="button"></button></div>';
+    card.querySelector("strong").textContent = item.title_ru;
+    card.querySelector("span").textContent = `${item.active ? "Активна" : "Скрыта"} · ${new Date(item.published_at * 1000).toLocaleString("ru-RU")}`;
+    card.querySelectorAll("button")[0].addEventListener("click", () => {
+      const form = document.querySelector("#news-form");
+      form.elements.id.value = item.id;
+      form.elements.titleRu.value = item.title_ru || "";
+      form.elements.textRu.value = item.text_ru || "";
+      form.elements.titleEn.value = item.title_en || "";
+      form.elements.textEn.value = item.text_en || "";
+      form.elements.active.value = item.active ? "true" : "false";
+      navigate("news");
+    });
+    const toggle = card.querySelectorAll("button")[1];
+    toggle.textContent = item.active ? "Скрыть" : "Опубликовать";
+    toggle.addEventListener("click", async () => {
+      try {
+        await request("/api/admin/news", "POST", { id:item.id,titleRu:item.title_ru,textRu:item.text_ru,titleEn:item.title_en,textEn:item.text_en,titleUk:item.title_uk,textUk:item.text_uk,active:!item.active,publishedAt:item.published_at });
+        await loadNews();
+      } catch (error) { status.textContent = error.message; }
+    });
+    list.append(card);
+  });
+}
+
+async function loadAll(){await Promise.all([loadStats(),loadMissions(),loadGifts(),loadNews(),loadGiftOrders(),loadWithdrawals(),loadUsers(),loadSettings()])}
 
 document.querySelector("#admin-auth").addEventListener("submit",async(event)=>{event.preventDefault();secret=document.querySelector("#admin-secret").value;try{await loadAll();document.querySelector("#admin-workspace").hidden=false;status.textContent="Панель загружена."}catch(error){status.textContent=error.message}});
 document.querySelectorAll("[data-admin-tab]").forEach((button)=>button.addEventListener("click",()=>navigate(button.dataset.adminTab)));
@@ -74,3 +106,13 @@ document.querySelector("#mission-form").addEventListener("submit",async(event)=>
 document.querySelector("#gift-form").addEventListener("submit",async(event)=>{event.preventDefault();const form=new FormData(event.currentTarget);try{await request("/api/admin/gifts","POST",{id:form.get("id")||undefined,title:form.get("title"),emoji:form.get("emoji"),priceNano:hfcToNano(form.get("priceHfc")),imageUrl:form.get("imageUrl"),sortOrder:Number(form.get("sortOrder"))||0,active:form.get("active")=== "true"});status.textContent="Подарок сохранён.";event.currentTarget.reset();await loadGifts()}catch(error){status.textContent=error.message}});
 document.querySelector("#settings-form").addEventListener("submit",async(event)=>{event.preventDefault();const form=new FormData(event.currentTarget);try{const deadlineValue=form.get("deadline");const deadline=deadlineValue?Math.floor(new Date(deadlineValue).getTime()/1000):0;await request("/api/admin/coin-settings","POST",{tapRewardNano:hfcToNano(form.get("tapRewardHfc")),subscriptionChannel:String(form.get("subscriptionChannel")||""),withdrawalDeadline:deadline});status.textContent="Настройки монеты сохранены."}catch(error){status.textContent=error.message}});
 document.querySelector("#users-more").addEventListener("click",loadUsers);
+document.querySelector("#news-form").addEventListener("submit",async(event)=>{
+  event.preventDefault();
+  const form=new FormData(event.currentTarget);
+  try {
+    await request("/api/admin/news","POST",{id:form.get("id")||undefined,titleRu:form.get("titleRu"),textRu:form.get("textRu"),titleEn:form.get("titleEn"),textEn:form.get("textEn"),active:form.get("active")=== "true"});
+    status.textContent="Новость сохранена.";
+    event.currentTarget.reset();
+    await loadNews();
+  } catch (error) { status.textContent=error.message; }
+});

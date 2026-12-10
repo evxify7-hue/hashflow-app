@@ -549,9 +549,16 @@ async function handleApi(request, env, origin) {
       missions: enrichedMissions,
       gifts: gifts.results,
       giftOrders: giftOrders.results,
-      tapRewardNano: config.tap_reward_nano || "100000000",
+      tapRewardNano: config.tap_reward_nano || "10000000",
       withdrawalDeadline: Number(config.withdrawal_deadline || 0),
     }, 200, origin);
+  }
+
+  if (path === "/api/news" && request.method === "GET") {
+    const items = await env.DB.prepare(
+      "SELECT id, title_ru, text_ru, title_en, text_en, title_uk, text_uk, published_at FROM hashflow_news WHERE active = 1 ORDER BY published_at DESC, created_at DESC LIMIT 50",
+    ).all();
+    return json({ news: items.results }, 200, origin);
   }
 
   if (path === "/api/mining/tap" && request.method === "POST") {
@@ -559,7 +566,7 @@ async function handleApi(request, env, origin) {
     await requireCurrentConsent(user, env);
     const now = Math.floor(Date.now() / 1000);
     const setting = await env.DB.prepare("SELECT value FROM coin_settings WHERE key = 'tap_reward_nano'").first();
-    const reward = /^\d+$/.test(setting?.value || "") ? setting.value : "100000000";
+    const reward = /^\d+$/.test(setting?.value || "") ? setting.value : "10000000";
     await env.DB.prepare(
       `INSERT INTO mining_accounts (telegram_user_id, balance_nano, taps_total, updated_at)
        VALUES (?, ?, 1, ?)
@@ -571,7 +578,19 @@ async function handleApi(request, env, origin) {
     const account = await env.DB.prepare(
       "SELECT balance_nano, taps_total, updated_at FROM mining_accounts WHERE telegram_user_id = ?",
     ).bind(user.id).first();
+    await env.DB.prepare(
+      "INSERT INTO hfc_balance_history (telegram_user_id, balance_nano, recorded_at) VALUES (?, ?, ?)",
+    ).bind(user.id, account.balance_nano, now).run();
     return json({ ok: true, account, rewardNano: reward }, 200, origin);
+  }
+
+  if (path === "/api/mining/history" && request.method === "GET") {
+    const user = await authenticateTelegram(request, env);
+    await requireCurrentConsent(user, env);
+    const history = await env.DB.prepare(
+      "SELECT balance_nano, recorded_at FROM hfc_balance_history WHERE telegram_user_id = ? ORDER BY recorded_at ASC LIMIT 60",
+    ).bind(user.id).all();
+    return json({ history: history.results }, 200, origin);
   }
 
   const missionClaimMatch = /^\/api\/missions\/([A-Za-z0-9_-]+)\/claim$/.exec(path);
@@ -629,6 +648,34 @@ async function handleApi(request, env, origin) {
     ]);
     const updated = await env.DB.prepare("SELECT balance_nano, taps_total FROM mining_accounts WHERE telegram_user_id = ?").bind(user.id).first();
     return json({ ok: true, account: updated, orderId: id }, 201, origin);
+  }
+
+  if (path === "/api/admin/news" && request.method === "GET") {
+    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    const news = await env.DB.prepare("SELECT * FROM hashflow_news ORDER BY published_at DESC, created_at DESC").all();
+    return json({ news: news.results }, 200, origin);
+  }
+
+  if (path === "/api/admin/news" && request.method === "POST") {
+    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    const body = await request.json();
+    const titleRu = boundedText(body?.titleRu, 160);
+    const textRu = boundedText(body?.textRu, 3000);
+    if (!titleRu || !textRu) return json({ error: "Provide a Russian title and text." }, 400, origin);
+    const now = Math.floor(Date.now() / 1000);
+    const id = typeof body?.id === "string" && /^news-[A-Za-z0-9_-]{1,40}$/.test(body.id)
+      ? body.id
+      : `news-${crypto.randomUUID().slice(0, 8)}`;
+    await env.DB.prepare(
+      `INSERT INTO hashflow_news (id, title_ru, text_ru, title_en, text_en, title_uk, text_uk, active, published_at, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET title_ru=excluded.title_ru, text_ru=excluded.text_ru,
+         title_en=excluded.title_en, text_en=excluded.text_en, title_uk=excluded.title_uk,
+         text_uk=excluded.text_uk, active=excluded.active, published_at=excluded.published_at`,
+    ).bind(id, titleRu, textRu, boundedText(body.titleEn, 160) || "", boundedText(body.textEn, 3000) || "",
+      boundedText(body.titleUk, 160) || "", boundedText(body.textUk, 3000) || "",
+      body.active === false ? 0 : 1, Number(body.publishedAt) || now, now).run();
+    return json({ ok: true, id }, 200, origin);
   }
 
   if (path === "/api/admin/missions" && request.method === "GET") {

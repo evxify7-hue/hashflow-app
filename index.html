@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#090d12" />
     <meta name="description" content="HashFlow — майнинг HashFlow coin одним касанием." />
     <title>HashFlow — тап майнинг</title>
-    <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./styles-final.css" />
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <script src="./config.js" defer></script>
     <script src="./app.js" defer></script>
@@ -38,8 +38,8 @@
       <main>
         <section class="view active" id="mine-view">
           <div class="mine-heading">
-            <div><p class="eyebrow">ТАП-МАЙНИНГ</p><h1>Майни <span>HashFlow</span></h1></div>
-            <div class="streak"><small>КЛИКОВ</small><strong id="tap-count">0</strong></div>
+            <div><p class="eyebrow">HASHFLOW MINI APP</p><h1><span id="welcome-prefix">Привет</span>, <span id="welcome-name">майнер</span></h1></div>
+            <div class="streak"><small>НАЖАТИЙ</small><strong id="tap-count">0</strong></div>
           </div>
 
           <section class="mine-stage" aria-labelledby="mine-stage-title">
@@ -54,6 +54,13 @@
             <div class="mine-rate"><span>ЗА НАЖАТИЕ</span><strong id="tap-reward">+0.1 HFC</strong></div>
             <div class="tap-particles" id="tap-particles" aria-hidden="true"></div>
           </section>
+
+          <article class="balance-chart-card">
+            <div class="balance-chart-heading"><div><p class="card-label">ДИНАМИКА БАЛАНСА</p><h2 id="chart-balance">0.00 HFC</h2></div><span class="chart-period">Последние действия</span></div>
+            <svg id="balance-chart" class="balance-chart" viewBox="0 0 600 150" role="img" aria-label="Динамика баланса HFC" preserveAspectRatio="none">
+              <defs><linearGradient id="chartArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9bf2b5" stop-opacity=".34"/><stop offset="1" stop-color="#9bf2b5" stop-opacity="0"/></linearGradient></defs>
+              <path id="chart-grid" class="chart-grid" d="M0 30H600 M0 75H600 M0 120H600"/><path id="chart-area" class="chart-area" d=""/><path id="chart-line" class="chart-line" d=""/><circle id="chart-dot" class="chart-dot" cx="600" cy="120" r="5"/></svg>
+          </article>
 
           <div class="stats-grid mine-stats">
             <article class="stat-card"><span class="stat-icon green">↗</span><p class="stat-label">Всего добыто</p><strong><span id="total-mined">0.00</span> <small>HFC</small></strong></article>
@@ -77,10 +84,18 @@
           <div class="order-list" id="gift-orders"></div>
         </section>
 
+        <section class="view" id="news-view">
+          <div class="page-heading"><p class="eyebrow">HASHFLOW ЛЕНТА</p><h1>Новости</h1><p class="page-subtitle">Обновления проекта, акции и важные объявления.</p></div>
+          <div class="news-feature"><span class="news-feature-kicker">НОВОЕ В HASHFLOW</span><h2>Новый HashFlow уже открыт</h2><p>Нажимайте кнопку, выполняйте миссии и обменивайте HFC на Telegram-подарки.</p></div>
+          <div class="news-list" id="news-list"></div>
+        </section>
+
         <section class="view" id="profile-view">
           <div class="profile-hero"><span class="profile-avatar" id="profile-avatar">H</span><div><p class="eyebrow">АККАУНТ</p><h1 id="profile-name">HashFlow пользователь</h1><span id="profile-id">Telegram аккаунт</span></div></div>
           <article class="balance-card"><div><p class="card-label">МАЙНИНГ БАЛАНС</p><strong class="profile-balance"><span id="profile-balance">0.00</span> HFC</strong></div><span class="coin-icon">H</span></article>
           <div class="settings-list">
+            <article class="setting-row"><span class="setting-icon">ID</span><span><strong>Telegram ID</strong><small id="profile-telegram-id">Не авторизовано</small></span><button class="setting-copy" id="copy-profile-id" type="button">Копировать</button></article>
+            <a class="setting-row" href="https://t.me/HashFlow_chanel" target="_blank" rel="noopener noreferrer"><span class="setting-icon">TG</span><span><strong>Наш Telegram-канал</strong><small>Новости, обновления и анонсы</small></span><span class="setting-arrow">→</span></a>
             <button class="setting-row" id="withdraw-button"><span class="setting-icon">↗</span><span><strong>Вывод средств</strong><small id="withdraw-note">Нажмите, чтобы создать заявку</small></span><span class="setting-arrow">→</span></button>
             <a class="setting-row" href="./terms.html"><span class="setting-icon">§</span><span><strong>Пользовательское соглашение</strong><small>Правила сервиса</small></span><span class="setting-arrow">→</span></a>
           </div>
@@ -90,8 +105,9 @@
       <nav class="bottom-nav" aria-label="Основная навигация">
         <button class="nav-item active" data-view="mine"><span class="nav-icon">H</span><span>Майнинг</span></button>
         <button class="nav-item" data-view="missions"><span class="nav-icon">✓</span><span>Миссии</span></button>
+        <button class="nav-item" data-view="news"><span class="nav-icon">✦</span><span>Новости</span></button>
         <button class="nav-item" data-view="gifts"><span class="nav-icon">◆</span><span>Подарки</span></button>
-        <button class="nav-item" data-view="profile"><span class="nav-icon">●</span><span>Профиль</span></button>
+        <button class="nav-item" data-view="profile"><span class="nav-icon">●</span><span>Настройки</span></button>
       </nav>
     </div>
 

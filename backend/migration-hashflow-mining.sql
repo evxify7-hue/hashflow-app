@@ -13,7 +13,9 @@ CREATE TABLE IF NOT EXISTS coin_settings (
 );
 
 INSERT OR IGNORE INTO coin_settings (key, value, updated_at)
-VALUES ('tap_reward_nano', '100000000', 0);
+VALUES ('tap_reward_nano', '10000000', 0);
+UPDATE coin_settings SET value = '10000000', updated_at = strftime('%s', 'now')
+WHERE key = 'tap_reward_nano';
 INSERT OR IGNORE INTO coin_settings (key, value, updated_at)
 VALUES ('withdrawal_deadline', '0', 0);
 INSERT OR IGNORE INTO coin_settings (key, value, updated_at)
@@ -61,6 +63,28 @@ CREATE TABLE IF NOT EXISTS gift_orders (
   status TEXT NOT NULL CHECK (status IN ('pending', 'approved', 'rejected', 'fulfilled')),
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS hfc_balance_history (
+  telegram_user_id TEXT NOT NULL REFERENCES users(telegram_user_id),
+  balance_nano TEXT NOT NULL,
+  recorded_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS hfc_history_user_idx
+  ON hfc_balance_history (telegram_user_id, recorded_at DESC);
+
+CREATE TABLE IF NOT EXISTS hashflow_news (
+  id TEXT PRIMARY KEY,
+  title_ru TEXT NOT NULL,
+  text_ru TEXT NOT NULL,
+  title_en TEXT NOT NULL DEFAULT '',
+  text_en TEXT NOT NULL DEFAULT '',
+  title_uk TEXT NOT NULL DEFAULT '',
+  text_uk TEXT NOT NULL DEFAULT '',
+  active INTEGER NOT NULL DEFAULT 1,
+  published_at INTEGER NOT NULL,
+  created_at INTEGER NOT NULL
 );
 
 CREATE INDEX IF NOT EXISTS mining_missions_active_idx ON mining_missions(active, sort_order);

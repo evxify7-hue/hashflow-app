@@ -1,4 +1,4 @@
-const state = { account: null, missions: [], gifts: [], orders: [], withdrawalDeadline: 0 };
+const state = { account: null, missions: [], gifts: [], orders: [], news: [], history: [], withdrawalDeadline: 0 };
 
 function apiBase() {
   const value = window.APP_CONFIG?.apiBaseUrl?.trim();
@@ -108,6 +108,47 @@ function renderGifts() {
   });
 }
 
+function renderNews() {
+  const list = document.querySelector("#news-list");
+  list.replaceChildren();
+  if (!state.news.length) {
+    list.innerHTML = '<article class="news-card"><span class="news-card-date">HashFlow</span><h3>Обновлений пока нет</h3><p>Новые новости появятся в этой вкладке.</p></article>';
+  }
+  state.news.forEach((item) => {
+    const card = document.createElement("article");
+    card.className = "news-card";
+    card.innerHTML = '<span class="news-card-date"></span><h3></h3><p></p>';
+    card.querySelector(".news-card-date").textContent = new Date((item.published_at || 0) * 1000).toLocaleDateString("ru-RU", { day: "numeric", month:"long" });
+    card.querySelector("h3").textContent = item.title_ru || item.title_en || "Новость HashFlow";
+    card.querySelector("p").textContent = item.text_ru || item.text_en || "";
+    list.append(card);
+  });
+}
+
+function renderBalanceChart() {
+  const values = state.history.map((item) => Number(BigInt(item.balance_nano)) / 1e8);
+  if (!values.length && state.account) values.push(Number(BigInt(state.account.balance_nano)) / 1e8);
+  if (!values.length) values.push(0);
+  const width = 600;
+  const height = 150;
+  const max = Math.max(...values, 0.1);
+  const min = Math.min(...values, 0);
+  const span = Math.max(max - min, 0.1);
+  const points = values.map((value, index) => {
+    const x = values.length === 1 ? width : (index / (values.length - 1)) * width;
+    const y = height - 18 - ((value - min) / span) * (height - 36);
+    return [x, y];
+  });
+  const line = points.map(([x, y], index) => `${index ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
+  const area = `${line} L${width} ${height} L0 ${height} Z`;
+  document.querySelector("#chart-line").setAttribute("d", line);
+  document.querySelector("#chart-area").setAttribute("d", area);
+  const dot = points.at(-1);
+  document.querySelector("#chart-dot").setAttribute("cx", dot[0].toFixed(1));
+  document.querySelector("#chart-dot").setAttribute("cy", dot[1].toFixed(1));
+  document.querySelector("#chart-balance").textContent = `${nanoToCoins(state.account?.balance_nano || "0")} HFC`;
+}
+
 function renderAccount() {
   if (!state.account) return;
   const balance = nanoToCoins(state.account.balance_nano);
@@ -117,6 +158,7 @@ function renderAccount() {
   document.querySelector("#total-mined").textContent = balance;
   document.querySelector("#total-taps").textContent = String(state.account.taps_total);
   document.querySelector("#tap-count").textContent = String(state.account.taps_total);
+  renderBalanceChart();
 }
 
 async function refresh() {
@@ -126,7 +168,14 @@ async function refresh() {
     state.missions = data.missions;
     state.gifts = data.gifts;
     state.orders = data.giftOrders;
+    const [newsData, historyData] = await Promise.all([
+      api("/api/news").catch(() => ({ news: [] })),
+      api("/api/mining/history").catch(() => ({ history: [] })),
+    ]);
+    state.news = newsData.news || [];
+    state.history = historyData.history || [];
     renderAccount();
+    renderNews();
     renderMissions();
     renderGifts();
     document.querySelector("#tap-reward").textContent = `+${nanoToCoins(data.tapRewardNano)} HFC`;
@@ -254,9 +303,16 @@ async function setupConsent() {
     const telegram = window.Telegram?.WebApp;
     if (telegram?.user) {
       const name = [telegram.user.first_name, telegram.user.last_name].filter(Boolean).join(" ");
-      document.querySelector("#profile-name").textContent = name || "HashFlow пользователь";
-      document.querySelector("#profile-avatar").textContent = (name || "H").charAt(0).toUpperCase();
-      document.querySelector("#profile-id").textContent = `Telegram ID: ${telegram.user.id}`;
+      document.querySelector("#welcome-name").textContent = name || telegram.user.username || "майнер";
+      document.querySelector("#welcome-prefix").textContent = "Привет";
+      document.querySelector("#profile-name").textContent = name || (telegram.user.username ? `@${telegram.user.username}` : "HashFlow пользователь");
+      document.querySelector("#profile-avatar").textContent = (name || telegram.user.username || "H").charAt(0).toUpperCase();
+      document.querySelector("#profile-id").textContent = `Telegram аккаунт · @${telegram.user.username || "пользователь"}`;
+      document.querySelector("#profile-telegram-id").textContent = String(telegram.user.id);
+    } else {
+      document.querySelector("#welcome-name").textContent = "майнер";
+      document.querySelector("#welcome-prefix").textContent = "HashFlow";
+      document.querySelector("#profile-telegram-id").textContent = "Откройте через Telegram";
     }
   } catch (error) {
     gate.hidden = false;
@@ -282,6 +338,12 @@ window.addEventListener("DOMContentLoaded", async () => {
   await setupConsent();
   await refresh();
   document.querySelector("#mine-button").addEventListener("click", tap);
+  document.querySelector("#copy-profile-id").addEventListener("click", async () => {
+    const id = document.querySelector("#profile-telegram-id").textContent;
+    if (!/^\d+$/.test(id)) { toast("Откройте приложение через Telegram"); return; }
+    try { await navigator.clipboard.writeText(id); toast("Telegram ID скопирован"); }
+    catch { toast(id); }
+  });
   document.querySelectorAll("[data-view]").forEach((button) => button.addEventListener("click", () => navigate(button.dataset.view)));
   document.querySelectorAll("[data-view-link]").forEach((button) => button.addEventListener("click", () => navigate(button.dataset.viewLink)));
   document.querySelector("#modal-close").addEventListener("click", closeModal);
