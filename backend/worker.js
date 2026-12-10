@@ -55,6 +55,9 @@ function json(data, status = 200, origin = "") {
 
 function isAllowedOrigin(request, env) {
   const origin = request.headers.get("Origin");
+  if (origin === "http://localhost:8000" || origin === "http://127.0.0.1:8000") {
+    return origin;
+  }
   return origin && origin === env.APP_ORIGIN ? origin : "";
 }
 
@@ -111,6 +114,13 @@ function normalizeTonAddress(address) {
 function toNano(ton) {
   const [whole, fraction = ""] = ton.split(".");
   return (BigInt(whole) * 1_000_000_000n + BigInt(fraction.padEnd(9, "0"))).toString();
+}
+
+function nanoToTon(value) {
+  const nano = BigInt(String(value));
+  const whole = nano / 1_000_000_000n;
+  const fraction = (nano % 1_000_000_000n).toString().padStart(9, "0").replace(/0+$/, "");
+  return fraction ? `${whole}.${fraction}` : String(whole);
 }
 
 async function accrueRentalProfits(userId, env, now) {
@@ -302,6 +312,21 @@ async function getLegalTerms(env) {
   };
 }
 
+async function isTelegramSubscriptionActive(userId, channel, env) {
+  if (!channel || !env.BOT_TOKEN) return false;
+  try {
+    const response = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/getChatMember`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: channel, user_id: Number(userId) }),
+    });
+    const data = await response.json();
+    return Boolean(data.ok && ["creator", "administrator", "member", "restricted"].includes(data.result?.status));
+  } catch {
+    return false;
+  }
+}
+
 async function requireCurrentConsent(user, env) {
   const [terms, consent] = await Promise.all([
     getLegalTerms(env),
@@ -366,7 +391,7 @@ async function findConfirmedPayment(order, env) {
 async function getRental(orderId, env) {
   return env.DB.prepare(
     `SELECT id, order_id, telegram_user_id, telegram_username, computer_id,
-            start_at, end_at, provisioning_status
+            start_at, end_at, provisioning_status, duration_months, renewal_count
        FROM rentals WHERE order_id = ?`,
   ).bind(orderId).first();
 }
@@ -374,7 +399,8 @@ async function getRental(orderId, env) {
 async function checkOrder(orderId, user, env, origin) {
   const order = await env.DB.prepare(
     `SELECT id, telegram_user_id, computer_id, amount_nano, status, payment_method,
-            created_at, expires_at, paid_at, transaction_hash
+            created_at, expires_at, paid_at, transaction_hash, duration_months,
+            original_amount_nano, discount_amount_nano, promo_code
        FROM orders WHERE id = ? AND telegram_user_id = ?`,
   ).bind(orderId, user.id).first();
   if (!order) return json({ error: "Order not found." }, 404, origin);
@@ -384,7 +410,7 @@ async function checkOrder(orderId, user, env, origin) {
     if (payment) {
       const paidAt = payment.timestamp;
       const rentalId = crypto.randomUUID();
-      await env.DB.batch([
+      const statements = [
         env.DB.prepare(
           `UPDATE orders
               SET status = 'paid', transaction_hash = ?, paid_at = ?
@@ -393,19 +419,57 @@ async function checkOrder(orderId, user, env, origin) {
         env.DB.prepare(
           `INSERT OR IGNORE INTO rentals (
              id, order_id, telegram_user_id, telegram_username, computer_id,
-             start_at, end_at, provisioning_status
+             start_at, end_at, uptime_tracking_started_at, provisioning_status,
+             duration_months
            )
-           SELECT ?, id, telegram_user_id, ?, computer_id, ?, ?, 'waiting_admin'
+           SELECT ?, id, telegram_user_id, ?, computer_id, ?, ?, ?, 'waiting_admin', duration_months
              FROM orders
             WHERE id = ? AND status = 'paid' AND transaction_hash = ?`,
         ).bind(
           rentalId,
           user.username,
           paidAt,
-          paidAt + RENTAL_LIFETIME_SECONDS,
+          paidAt + RENTAL_LIFETIME_SECONDS * (order.duration_months || 1),
+          paidAt,
           order.id,
           payment.hash,
         ),
+      ];
+      if (order.promo_code) {
+        const promo = await env.DB.prepare(
+          "SELECT bonus_nano FROM promo_codes WHERE code = ?",
+        ).bind(order.promo_code).first();
+        statements.push(
+          env.DB.prepare(
+            `INSERT OR IGNORE INTO promo_redemptions (
+               id, code, telegram_user_id, order_id, discount_amount_nano,
+               bonus_nano, created_at
+             ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          ).bind(
+            crypto.randomUUID(),
+            order.promo_code,
+            user.id,
+            order.id,
+            order.discount_amount_nano || "0",
+            promo?.bonus_nano || "0",
+            paidAt,
+          ),
+          env.DB.prepare(
+            "UPDATE promo_codes SET used_count = used_count + 1 WHERE code = ?",
+          ).bind(order.promo_code),
+        );
+        if (promo && BigInt(promo.bonus_nano) > 0n) {
+          statements.push(
+            env.DB.prepare(
+              `UPDATE users
+                  SET balance_nano = printf('%d', CAST(balance_nano AS INTEGER) + ?)
+                WHERE telegram_user_id = ?`,
+            ).bind(promo.bonus_nano, user.id),
+          );
+        }
+      }
+      await env.DB.batch([
+        ...statements,
       ]);
       const updatedOrder = await env.DB.prepare(
         "SELECT status, paid_at, transaction_hash FROM orders WHERE id = ?",
@@ -434,6 +498,255 @@ async function handleApi(request, env, origin) {
 
   if (request.method === "GET" && path === "/api/terms") {
     return json(await getLegalTerms(env), 200, origin);
+  }
+
+  if (path === "/api/mining" && request.method === "GET") {
+    const user = await authenticateTelegram(request, env);
+    await requireCurrentConsent(user, env);
+    const now = Math.floor(Date.now() / 1000);
+    await env.DB.prepare(
+      `INSERT INTO mining_accounts (telegram_user_id, balance_nano, taps_total, updated_at)
+       VALUES (?, '0', 0, ?)
+       ON CONFLICT(telegram_user_id) DO UPDATE SET updated_at = excluded.updated_at`,
+    ).bind(user.id, now).run();
+    const [account, missions, gifts, referralCount, settings, giftOrders] = await Promise.all([
+      env.DB.prepare("SELECT balance_nano, taps_total, updated_at FROM mining_accounts WHERE telegram_user_id = ?").bind(user.id).first(),
+      env.DB.prepare("SELECT * FROM mining_missions WHERE active = 1 ORDER BY sort_order ASC, created_at DESC").all(),
+      env.DB.prepare("SELECT * FROM telegram_gifts WHERE active = 1 ORDER BY sort_order ASC, created_at DESC").all(),
+      env.DB.prepare("SELECT COUNT(*) AS total FROM referrals WHERE referrer_telegram_user_id = ?").bind(user.id).first(),
+      env.DB.prepare("SELECT key, value FROM coin_settings").all(),
+      env.DB.prepare("SELECT id, gift_id, price_nano, status, created_at FROM gift_orders WHERE telegram_user_id = ? ORDER BY created_at DESC LIMIT 20").bind(user.id).all(),
+    ]);
+    const config = Object.fromEntries(settings.results.map((item) => [item.key, item.value]));
+    const missionIds = missions.results.map((mission) => mission.id);
+    const progress = missionIds.length
+      ? await env.DB.prepare(
+          `SELECT mission_id, claimed_at FROM mission_progress
+           WHERE telegram_user_id = ? AND mission_id IN (${missionIds.map(() => "?").join(",")})`,
+        ).bind(user.id, ...missionIds).all()
+      : { results: [] };
+    const progressByMission = new Map(progress.results.map((item) => [item.mission_id, item.claimed_at]));
+    let subscriptionActive = false;
+    if (missions.results.some((mission) => mission.condition_type === "subscription")) {
+      subscriptionActive = await isTelegramSubscriptionActive(user.id, config.subscription_channel || "", env);
+    }
+    const enrichedMissions = missions.results.map((mission) => {
+      const current = mission.condition_type === "taps"
+        ? account.taps_total
+        : mission.condition_type === "referrals"
+          ? referralCount?.total || 0
+          : mission.condition_type === "subscription"
+            ? (subscriptionActive ? 1 : 0)
+            : 0;
+      return {
+        ...mission,
+        progress: Number(current),
+        claimed: progressByMission.get(mission.id) !== undefined,
+      };
+    });
+    return json({
+      account,
+      missions: enrichedMissions,
+      gifts: gifts.results,
+      giftOrders: giftOrders.results,
+      tapRewardNano: config.tap_reward_nano || "100000000",
+      withdrawalDeadline: Number(config.withdrawal_deadline || 0),
+    }, 200, origin);
+  }
+
+  if (path === "/api/mining/tap" && request.method === "POST") {
+    const user = await authenticateTelegram(request, env);
+    await requireCurrentConsent(user, env);
+    const now = Math.floor(Date.now() / 1000);
+    const setting = await env.DB.prepare("SELECT value FROM coin_settings WHERE key = 'tap_reward_nano'").first();
+    const reward = /^\d+$/.test(setting?.value || "") ? setting.value : "100000000";
+    await env.DB.prepare(
+      `INSERT INTO mining_accounts (telegram_user_id, balance_nano, taps_total, updated_at)
+       VALUES (?, ?, 1, ?)
+       ON CONFLICT(telegram_user_id) DO UPDATE SET
+         balance_nano = printf('%d', CAST(balance_nano AS INTEGER) + CAST(? AS INTEGER)),
+         taps_total = taps_total + 1,
+         updated_at = ?`,
+    ).bind(user.id, reward, now, reward, now).run();
+    const account = await env.DB.prepare(
+      "SELECT balance_nano, taps_total, updated_at FROM mining_accounts WHERE telegram_user_id = ?",
+    ).bind(user.id).first();
+    return json({ ok: true, account, rewardNano: reward }, 200, origin);
+  }
+
+  const missionClaimMatch = /^\/api\/missions\/([A-Za-z0-9_-]+)\/claim$/.exec(path);
+  if (missionClaimMatch && request.method === "POST") {
+    const user = await authenticateTelegram(request, env);
+    await requireCurrentConsent(user, env);
+    const missionId = missionClaimMatch[1];
+    const mission = await env.DB.prepare("SELECT * FROM mining_missions WHERE id = ? AND active = 1").bind(missionId).first();
+    if (!mission) return json({ error: "Mission not found." }, 404, origin);
+    const claimed = await env.DB.prepare("SELECT claimed_at FROM mission_progress WHERE telegram_user_id = ? AND mission_id = ?").bind(user.id, missionId).first();
+    if (claimed?.claimed_at) return json({ error: "Mission reward already claimed." }, 409, origin);
+    let progress = 0;
+    if (mission.condition_type === "taps") {
+      const account = await env.DB.prepare("SELECT taps_total FROM mining_accounts WHERE telegram_user_id = ?").bind(user.id).first();
+      progress = account?.taps_total || 0;
+    } else if (mission.condition_type === "referrals") {
+      const count = await env.DB.prepare("SELECT COUNT(*) AS total FROM referrals WHERE referrer_telegram_user_id = ?").bind(user.id).first();
+      progress = count?.total || 0;
+    } else if (mission.condition_type === "subscription") {
+      const setting = await env.DB.prepare("SELECT value FROM coin_settings WHERE key = 'subscription_channel'").first();
+      progress = await isTelegramSubscriptionActive(user.id, setting?.value || "", env) ? 1 : 0;
+    }
+    if (progress < Number(mission.target)) return json({ error: "Mission conditions are not completed yet." }, 409, origin);
+    const now = Math.floor(Date.now() / 1000);
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO mission_progress (telegram_user_id, mission_id, claimed_at) VALUES (?, ?, ?) ON CONFLICT(telegram_user_id, mission_id) DO UPDATE SET claimed_at = excluded.claimed_at").bind(user.id, missionId, now),
+      env.DB.prepare(
+        `INSERT INTO mining_accounts (telegram_user_id, balance_nano, taps_total, updated_at)
+         VALUES (?, ?, 0, ?)
+         ON CONFLICT(telegram_user_id) DO UPDATE SET
+           balance_nano = printf('%d', CAST(balance_nano AS INTEGER) + CAST(? AS INTEGER)),
+           updated_at = ?`,
+      ).bind(user.id, mission.reward_nano, now, mission.reward_nano, now),
+    ]);
+    const account = await env.DB.prepare("SELECT balance_nano, taps_total FROM mining_accounts WHERE telegram_user_id = ?").bind(user.id).first();
+    return json({ ok: true, account, rewardNano: mission.reward_nano }, 200, origin);
+  }
+
+  const giftExchangeMatch = /^\/api\/gifts\/([A-Za-z0-9_-]+)\/exchange$/.exec(path);
+  if (giftExchangeMatch && request.method === "POST") {
+    const user = await authenticateTelegram(request, env);
+    await requireCurrentConsent(user, env);
+    const giftId = giftExchangeMatch[1];
+    const gift = await env.DB.prepare("SELECT * FROM telegram_gifts WHERE id = ? AND active = 1").bind(giftId).first();
+    if (!gift) return json({ error: "Gift not found." }, 404, origin);
+    const account = await env.DB.prepare("SELECT balance_nano FROM mining_accounts WHERE telegram_user_id = ?").bind(user.id).first();
+    if (!account || BigInt(account.balance_nano) < BigInt(gift.price_nano)) {
+      return json({ error: "Insufficient HashFlow balance." }, 409, origin);
+    }
+    const now = Math.floor(Date.now() / 1000);
+    const id = crypto.randomUUID();
+    await env.DB.batch([
+      env.DB.prepare("UPDATE mining_accounts SET balance_nano = printf('%d', CAST(balance_nano AS INTEGER) - CAST(? AS INTEGER)), updated_at = ? WHERE telegram_user_id = ?").bind(gift.price_nano, now, user.id),
+      env.DB.prepare("INSERT INTO gift_orders (id, telegram_user_id, gift_id, price_nano, status, created_at, updated_at) VALUES (?, ?, ?, ?, 'pending', ?, ?)").bind(id, user.id, giftId, gift.price_nano, now, now),
+    ]);
+    const updated = await env.DB.prepare("SELECT balance_nano, taps_total FROM mining_accounts WHERE telegram_user_id = ?").bind(user.id).first();
+    return json({ ok: true, account: updated, orderId: id }, 201, origin);
+  }
+
+  if (path === "/api/admin/missions" && request.method === "GET") {
+    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    const missions = await env.DB.prepare("SELECT * FROM mining_missions ORDER BY sort_order ASC, created_at DESC").all();
+    return json({ missions: missions.results }, 200, origin);
+  }
+
+  if (path === "/api/admin/missions" && request.method === "POST") {
+    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    const body = await request.json();
+    const id = typeof body?.id === "string" && /^mission-[A-Za-z0-9_-]{1,40}$/.test(body.id)
+      ? body.id
+      : `mission-${crypto.randomUUID().slice(0, 8)}`;
+    const target = Number(body?.target);
+    const rewardNano = typeof body?.rewardNano === "string" && /^\d+$/.test(body.rewardNano) ? body.rewardNano : "0";
+    const conditionType = ["taps", "referrals", "subscription"].includes(body?.conditionType) ? body.conditionType : null;
+    if (!conditionType || !Number.isInteger(target) || target < 1 || !boundedText(body?.titleRu, 120)) {
+      return json({ error: "Provide a title, condition and target." }, 400, origin);
+    }
+    const now = Math.floor(Date.now() / 1000);
+    await env.DB.prepare(
+      `INSERT INTO mining_missions (id, title_ru, title_en, title_uk, description_ru, description_en, description_uk, condition_type, target, reward_nano, active, sort_order, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET title_ru=excluded.title_ru, title_en=excluded.title_en, title_uk=excluded.title_uk,
+         description_ru=excluded.description_ru, description_en=excluded.description_en, description_uk=excluded.description_uk,
+         condition_type=excluded.condition_type, target=excluded.target, reward_nano=excluded.reward_nano,
+         active=excluded.active, sort_order=excluded.sort_order`,
+    ).bind(id, boundedText(body.titleRu, 120), boundedText(body.titleEn, 120) || "", boundedText(body.titleUk, 120) || "",
+      boundedText(body.descriptionRu, 300) || "", boundedText(body.descriptionEn, 300) || "", boundedText(body.descriptionUk, 300) || "",
+      conditionType, target, rewardNano, body.active === false ? 0 : 1, Number(body.sortOrder) || 0, now).run();
+    return json({ ok: true, id }, 200, origin);
+  }
+
+  if (path === "/api/admin/gifts" && request.method === "GET") {
+    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    const gifts = await env.DB.prepare("SELECT * FROM telegram_gifts ORDER BY sort_order ASC, created_at DESC").all();
+    return json({ gifts: gifts.results }, 200, origin);
+  }
+
+  if (path === "/api/admin/gifts" && request.method === "POST") {
+    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    const body = await request.json();
+    const title = boundedText(body?.title, 120);
+    const priceNano = typeof body?.priceNano === "string" && /^\d+$/.test(body.priceNano) ? body.priceNano : "";
+    if (!title || !priceNano) return json({ error: "Provide gift title and price." }, 400, origin);
+    const id = typeof body?.id === "string" && /^gift-[A-Za-z0-9_-]{1,40}$/.test(body.id) ? body.id : `gift-${crypto.randomUUID().slice(0, 8)}`;
+    const now = Math.floor(Date.now() / 1000);
+    await env.DB.prepare(
+      `INSERT INTO telegram_gifts (id, title, emoji, price_nano, image_url, active, sort_order, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET title=excluded.title, emoji=excluded.emoji, price_nano=excluded.price_nano,
+         image_url=excluded.image_url, active=excluded.active, sort_order=excluded.sort_order`,
+    ).bind(id, title, boundedText(body.emoji, 12) || "🎁", priceNano,
+      boundedText(body.imageUrl, 500) || null, body.active === false ? 0 : 1, Number(body.sortOrder) || 0, now).run();
+    return json({ ok: true, id }, 200, origin);
+  }
+
+  if (path === "/api/admin/gift-orders" && request.method === "GET") {
+    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    const orders = await env.DB.prepare(
+      `SELECT gift_orders.*, users.telegram_username, users.first_name, users.last_name, telegram_gifts.title AS gift_title
+       FROM gift_orders JOIN users ON users.telegram_user_id = gift_orders.telegram_user_id
+       JOIN telegram_gifts ON telegram_gifts.id = gift_orders.gift_id
+       ORDER BY CASE gift_orders.status WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 ELSE 2 END, gift_orders.created_at DESC LIMIT 200`,
+    ).all();
+    return json({ orders: orders.results }, 200, origin);
+  }
+
+  const giftOrderActionMatch = /^\/api\/admin\/gift-orders\/([0-9a-f-]{36})\/(approve|reject|fulfilled)$/.exec(path);
+  if (giftOrderActionMatch && request.method === "POST") {
+    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    const [, id, action] = giftOrderActionMatch;
+    const status = action === "fulfilled" ? "fulfilled" : action;
+    const existingOrder = await env.DB.prepare("SELECT status FROM gift_orders WHERE id = ?").bind(id).first();
+    if (!existingOrder) return json({ error: "Gift order not found." }, 404, origin);
+    const current = status === "rejected"
+      ? (existingOrder.status === "approved" ? "approved" : "pending")
+      : status === "fulfilled" ? "approved" : "pending";
+    const result = await env.DB.prepare("UPDATE gift_orders SET status = ?, updated_at = ? WHERE id = ? AND status = ?")
+      .bind(status, Math.floor(Date.now() / 1000), id, current).run();
+    if (!result.meta?.changes) {
+      const existing = await env.DB.prepare("SELECT status FROM gift_orders WHERE id = ?").bind(id).first();
+      if (!existing) return json({ error: "Gift order not found." }, 404, origin);
+      return json({ error: `Gift order is already ${existing.status}.` }, 409, origin);
+    }
+    if (status === "rejected") {
+      const order = await env.DB.prepare("SELECT telegram_user_id, price_nano FROM gift_orders WHERE id = ?").bind(id).first();
+      if (order) await env.DB.prepare("UPDATE mining_accounts SET balance_nano = printf('%d', CAST(balance_nano AS INTEGER) + CAST(? AS INTEGER)) WHERE telegram_user_id = ?").bind(order.price_nano, order.telegram_user_id).run();
+    }
+    return json({ ok: true, status }, 200, origin);
+  }
+
+  if (path === "/api/admin/coin-settings" && request.method === "GET") {
+    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    const settings = await env.DB.prepare("SELECT key, value FROM coin_settings").all();
+    return json({ settings: Object.fromEntries(settings.results.map((item) => [item.key, item.value])) }, 200, origin);
+  }
+
+  if (path === "/api/admin/coin-settings" && request.method === "POST") {
+    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    const body = await request.json();
+    const now = Math.floor(Date.now() / 1000);
+    const statements = [];
+    if (typeof body?.tapRewardNano === "string" && /^\d+$/.test(body.tapRewardNano)) {
+      statements.push(env.DB.prepare("INSERT INTO coin_settings (key, value, updated_at) VALUES ('tap_reward_nano', ?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at").bind(body.tapRewardNano, now));
+    }
+    if (typeof body?.subscriptionChannel === "string") {
+      statements.push(env.DB.prepare("INSERT INTO coin_settings (key, value, updated_at) VALUES ('subscription_channel', ?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at").bind(body.subscriptionChannel.trim(), now));
+    }
+    if (body?.withdrawalDeadline !== undefined) {
+      const deadline = Number(body.withdrawalDeadline);
+      if (Number.isFinite(deadline) && deadline >= 0) {
+        statements.push(env.DB.prepare("INSERT INTO coin_settings (key, value, updated_at) VALUES ('withdrawal_deadline', ?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at").bind(String(Math.floor(deadline)), now));
+      }
+    }
+    if (statements.length) await env.DB.batch(statements);
+    return json({ ok: true }, 200, origin);
   }
 
   if (path === "/api/admin/stats" && request.method === "GET") {
@@ -563,16 +876,43 @@ async function handleApi(request, env, origin) {
       `SELECT telegram_user_id, telegram_username, first_name, last_name, balance_nano
          FROM users WHERE telegram_user_id = ?`,
     ).bind(user.id).first();
-    const earned = await env.DB.prepare(
-      `SELECT COALESCE(SUM(CAST(accrued_nano AS INTEGER)), 0) AS earned_nano
-         FROM rental_profit_accruals
-         JOIN rentals ON rentals.id = rental_profit_accruals.rental_id
-        WHERE rentals.telegram_user_id = ?`,
-    ).bind(user.id).first();
+    const [earned, { results: rentals }] = await Promise.all([
+      env.DB.prepare(
+        `SELECT COALESCE(SUM(CAST(accrued_nano AS INTEGER)), 0) AS earned_nano
+           FROM rental_profit_accruals
+           JOIN rentals ON rentals.id = rental_profit_accruals.rental_id
+          WHERE rentals.telegram_user_id = ?`,
+      ).bind(user.id).first(),
+      env.DB.prepare(
+        `SELECT start_at, end_at, uptime_tracking_started_at, ready_at
+           FROM rentals
+          WHERE telegram_user_id = ? AND end_at > ? AND start_at < ?`,
+      ).bind(user.id, now - 30 * 24 * 60 * 60, now).all(),
+    ]);
+    const uptimeWindowStart = now - 30 * 24 * 60 * 60;
+    let rentedSeconds = 0;
+    let readySeconds = 0;
+    for (const rental of rentals) {
+      const intervalStart = Math.max(
+        rental.start_at,
+        rental.uptime_tracking_started_at,
+        uptimeWindowStart,
+      );
+      const intervalEnd = Math.min(rental.end_at, now);
+      if (intervalEnd <= intervalStart) continue;
+      rentedSeconds += intervalEnd - intervalStart;
+      if (rental.ready_at !== null) {
+        readySeconds += Math.max(0, intervalEnd - Math.max(intervalStart, rental.ready_at));
+      }
+    }
+    const uptimePercent = rentedSeconds > 0
+      ? Math.round((readySeconds / rentedSeconds) * 10000) / 100
+      : null;
     return json({
       profile: {
         ...profile,
         earned_nano: String(earned?.earned_nano || 0),
+        uptime_percent: uptimePercent,
       },
     }, 200, origin);
   }
@@ -623,6 +963,11 @@ async function handleApi(request, env, origin) {
   if (path === "/api/withdrawals" && request.method === "POST") {
     const user = await authenticateTelegram(request, env);
     await requireCurrentConsent(user, env);
+    const deadlineSetting = await env.DB.prepare("SELECT value FROM coin_settings WHERE key = 'withdrawal_deadline'").first();
+    const deadline = Number(deadlineSetting?.value || 0);
+    if (deadline > 0 && Math.floor(Date.now() / 1000) > deadline) {
+      return json({ error: "The withdrawal deadline has passed." }, 409, origin);
+    }
     let body;
     try {
       body = await request.json();
@@ -777,6 +1122,131 @@ async function handleApi(request, env, origin) {
       users: page,
       nextCursor: hasMore && last ? `${last.last_seen_at}.${last.telegram_user_id}` : null,
     }, 200, origin);
+  }
+
+  if (path === "/api/admin/promos" && request.method === "GET") {
+    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    const { results } = await env.DB.prepare(
+      `SELECT code, discount_type, discount_value, bonus_nano, max_uses, used_count,
+              active, starts_at, expires_at, created_at
+         FROM promo_codes
+        ORDER BY created_at DESC
+        LIMIT 200`,
+    ).all();
+    return json({ promos: results }, 200, origin);
+  }
+
+  if (path === "/api/admin/promos" && request.method === "POST") {
+    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      return json({ error: "Request body must be valid JSON." }, 400, origin);
+    }
+    const code = typeof body?.code === "string" ? body.code.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "") : "";
+    const discountType = body?.discountType;
+    if (!/^[A-Z0-9_-]{3,32}$/.test(code)) {
+      return json({ error: "Promo code must contain 3–32 letters, digits, hyphens or underscores." }, 400, origin);
+    }
+    if (!["percent", "fixed"].includes(discountType)) {
+      return json({ error: "Choose percent or fixed promo discount." }, 400, origin);
+    }
+    let discountValue;
+    if (discountType === "percent") {
+      const percent = Number(body?.discountValue);
+      if (!Number.isInteger(percent) || percent < 1 || percent > 90) {
+        return json({ error: "Percent discount must be an integer from 1 to 90." }, 400, origin);
+      }
+      discountValue = String(percent);
+    } else {
+      if (!validTonAmount(body?.discountValue, true)) {
+        return json({ error: "Fixed discount must be a valid TON amount." }, 400, origin);
+      }
+      discountValue = toNano(String(body.discountValue));
+    }
+    let bonusNano = "0";
+    if (body?.bonusTon !== undefined && body?.bonusTon !== "") {
+      if (!validTonAmount(body.bonusTon, true)) {
+        return json({ error: "Bonus must be a valid TON amount." }, 400, origin);
+      }
+      bonusNano = toNano(String(body.bonusTon));
+    }
+    const maxUses = body?.maxUses === null || body?.maxUses === ""
+      ? null
+      : Number(body?.maxUses);
+    if (maxUses !== null && (!Number.isInteger(maxUses) || maxUses < 1 || maxUses > 1000000)) {
+      return json({ error: "Maximum uses must be between 1 and 1,000,000." }, 400, origin);
+    }
+    const now = Math.floor(Date.now() / 1000);
+    const startsAt = body?.startsAt ? Math.floor(new Date(body.startsAt).getTime() / 1000) : null;
+    const expiresAt = body?.expiresAt ? Math.floor(new Date(body.expiresAt).getTime() / 1000) : null;
+    if (startsAt !== null && !Number.isFinite(startsAt)) {
+      return json({ error: "Invalid start date." }, 400, origin);
+    }
+    if (expiresAt !== null && (!Number.isFinite(expiresAt) || (startsAt !== null && expiresAt <= startsAt))) {
+      return json({ error: "Invalid expiration date." }, 400, origin);
+    }
+    await env.DB.prepare(
+      `INSERT INTO promo_codes (
+         code, discount_type, discount_value, bonus_nano, max_uses,
+         used_count, active, starts_at, expires_at, created_at
+       ) VALUES (?, ?, ?, ?, ?, 0, 1, ?, ?, ?)`,
+    ).bind(code, discountType, discountValue, bonusNano, maxUses, startsAt, expiresAt, now).run();
+    return json({ ok: true, code }, 201, origin);
+  }
+
+  const promoActionMatch = /^\/api\/admin\/promos\/([A-Z0-9_-]{3,32})\/(activate|deactivate)$/i.exec(path);
+  if (promoActionMatch && request.method === "POST") {
+    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    const active = promoActionMatch[2] === "activate" ? 1 : 0;
+    const result = await env.DB.prepare(
+      "UPDATE promo_codes SET active = ? WHERE code = ?",
+    ).bind(active, promoActionMatch[1].toUpperCase()).run();
+    if (!result.meta?.changes) return json({ error: "Promo code not found." }, 404, origin);
+    return json({ ok: true, active: Boolean(active) }, 200, origin);
+  }
+
+  const userBonusMatch = /^\/api\/admin\/users\/([0-9]{1,20})\/bonus$/.exec(path);
+  if (userBonusMatch && request.method === "POST") {
+    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      return json({ error: "Request body must be valid JSON." }, 400, origin);
+    }
+    if (!validTonAmount(body?.bonusTon, true) || BigInt(toNano(String(body.bonusTon))) <= 0n) {
+      return json({ error: "Bonus must be a positive TON amount." }, 400, origin);
+    }
+    const bonusNano = toNano(String(body.bonusTon));
+    const user = await env.DB.prepare(
+      "SELECT telegram_user_id FROM users WHERE telegram_user_id = ?",
+    ).bind(userBonusMatch[1]).first();
+    if (!user) return json({ error: "Telegram user not found." }, 404, origin);
+    const now = Math.floor(Date.now() / 1000);
+    await env.DB.batch([
+      env.DB.prepare(
+        `UPDATE users
+            SET balance_nano = printf('%d', CAST(balance_nano AS INTEGER) + ?)
+          WHERE telegram_user_id = ?`,
+      ).bind(bonusNano, userBonusMatch[1]),
+      env.DB.prepare(
+        `INSERT INTO balance_events (
+           id, telegram_user_id, previous_balance_nano, new_balance_nano, created_at
+         )
+         SELECT ?, telegram_user_id,
+                printf('%d', CAST(balance_nano AS INTEGER) - ?),
+                balance_nano, ?
+           FROM users WHERE telegram_user_id = ?`,
+      ).bind(
+        crypto.randomUUID(),
+        bonusNano,
+        now,
+        userBonusMatch[1],
+      ),
+    ]);
+    return json({ ok: true, bonusNano }, 200, origin);
   }
 
   const userBalanceMatch = /^\/api\/admin\/users\/([0-9]{1,20})\/balance$/.exec(path);
@@ -963,11 +1433,168 @@ async function handleApi(request, env, origin) {
   if (readyMatch && request.method === "POST") {
     if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
     const result = await env.DB.prepare(
-      `UPDATE rentals SET provisioning_status = 'ready'
+      `UPDATE rentals
+          SET provisioning_status = 'ready', ready_at = ?
         WHERE id = ? AND provisioning_status = 'waiting_admin'`,
-    ).bind(readyMatch[1]).run();
+    ).bind(Math.floor(Date.now() / 1000), readyMatch[1]).run();
     if (!result.meta.changes) return json({ error: "Rental not found or already updated." }, 404, origin);
     return json({ ok: true }, 200, origin);
+  }
+
+  if (path === "/api/promos" && request.method === "GET") {
+    const user = await authenticateTelegram(request, env);
+    await requireCurrentConsent(user, env);
+    const now = Math.floor(Date.now() / 1000);
+    const { results } = await env.DB.prepare(
+      `SELECT code, discount_type, discount_value, bonus_nano,
+              max_uses, used_count, expires_at
+         FROM promo_codes
+        WHERE active = 1
+          AND (starts_at IS NULL OR starts_at <= ?)
+          AND (expires_at IS NULL OR expires_at > ?)
+          AND (max_uses IS NULL OR used_count < max_uses)
+          AND NOT EXISTS (
+            SELECT 1 FROM promo_redemptions
+             WHERE promo_redemptions.code = promo_codes.code
+               AND promo_redemptions.telegram_user_id = ?
+          )
+        ORDER BY created_at DESC
+        LIMIT 20`,
+    ).bind(now, now, user.id).all();
+    return json({
+      promos: results.map((promo) => ({
+        code: promo.code,
+        discountType: promo.discount_type,
+        discountValue: promo.discount_type === "percent"
+          ? promo.discount_value
+          : promo.discount_value,
+        bonusNano: promo.bonus_nano,
+        expiresAt: promo.expires_at,
+      })),
+    }, 200, origin);
+  }
+
+  if (path === "/api/promo/validate" && request.method === "POST") {
+    const user = await authenticateTelegram(request, env);
+    await requireCurrentConsent(user, env);
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      return json({ error: "Request body must be valid JSON." }, 400, origin);
+    }
+    const code = typeof body?.code === "string" ? body.code.trim().toUpperCase() : "";
+    if (!code) return json({ error: "Enter a promo code." }, 400, origin);
+    const now = Math.floor(Date.now() / 1000);
+    const promo = await env.DB.prepare(
+      `SELECT code, discount_type, discount_value, bonus_nano,
+              max_uses, used_count, active, starts_at, expires_at
+         FROM promo_codes WHERE code = ?`,
+    ).bind(code).first();
+    if (!promo || promo.active !== 1
+      || (promo.starts_at && now < promo.starts_at)
+      || (promo.expires_at && now > promo.expires_at)
+      || (promo.max_uses !== null && promo.used_count >= promo.max_uses)
+      || await env.DB.prepare(
+        "SELECT 1 FROM promo_redemptions WHERE code = ? AND telegram_user_id = ?",
+      ).bind(code, user.id).first()) {
+      return json({ error: "This promo code is invalid or has already been used." }, 400, origin);
+    }
+    return json({
+      valid: true,
+      code,
+      discountType: promo.discount_type,
+      discountValue: promo.discount_type === "percent"
+        ? promo.discount_value
+        : promo.discount_value,
+      bonusNano: promo.bonus_nano,
+    }, 200, origin);
+  }
+
+  if (path === "/api/deposits" && request.method === "POST") {
+    const user = await authenticateTelegram(request, env);
+    await requireCurrentConsent(user, env);
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      return json({ error: "Request body must be valid JSON." }, 400, origin);
+    }
+    if (!validTonAmount(body?.amountTon)) {
+      return json({ error: "Enter a valid deposit amount in TON." }, 400, origin);
+    }
+    const amountNano = toNano(String(body.amountTon));
+    if (BigInt(amountNano) < 1_000_000_000n) {
+      return json({ error: "The minimum deposit is 1 TON." }, 400, origin);
+    }
+    if (!env.TON_RECEIVER || !env.TONCENTER_API_KEY) {
+      return json({ error: "TON deposits are not configured on the server." }, 503, origin);
+    }
+    const now = Math.floor(Date.now() / 1000);
+    const id = crypto.randomUUID();
+    await env.DB.prepare(
+      `INSERT INTO deposits (
+         id, telegram_user_id, amount_nano, status,
+         created_at, expires_at
+       ) VALUES (?, ?, ?, 'pending', ?, ?)`,
+    ).bind(id, user.id, amountNano, now, now + ORDER_LIFETIME_SECONDS).run();
+    return json({
+      id,
+      amountNano,
+      recipient: env.TON_RECEIVER,
+      network: env.TON_NETWORK || "-239",
+      validUntil: now + ORDER_LIFETIME_SECONDS,
+    }, 201, origin);
+  }
+
+  const depositMatch = /^\/api\/deposits\/([0-9a-f-]{36})$/i.exec(path);
+  if (depositMatch && request.method === "GET") {
+    const user = await authenticateTelegram(request, env);
+    await requireCurrentConsent(user, env);
+    let deposit = await env.DB.prepare(
+      `SELECT id, telegram_user_id, amount_nano, status,
+              created_at, expires_at, paid_at, transaction_hash
+         FROM deposits WHERE id = ? AND telegram_user_id = ?`,
+    ).bind(depositMatch[1], user.id).first();
+    if (!deposit) return json({ error: "Deposit not found." }, 404, origin);
+    if (deposit.status === "pending") {
+      const payment = await findConfirmedPayment(deposit, env);
+      if (payment) {
+        await env.DB.batch([
+          env.DB.prepare(
+            `UPDATE deposits
+                SET status = 'paid', paid_at = ?, transaction_hash = ?
+              WHERE id = ? AND status = 'pending'`,
+          ).bind(payment.timestamp, payment.hash, deposit.id),
+          env.DB.prepare(
+            `UPDATE users
+                SET balance_nano = printf('%d', CAST(balance_nano AS INTEGER) + ?)
+              WHERE telegram_user_id = ?`,
+          ).bind(deposit.amount_nano, user.id),
+          env.DB.prepare(
+            `INSERT INTO balance_events (
+               id, telegram_user_id, previous_balance_nano, new_balance_nano, created_at
+             )
+             SELECT ?, telegram_user_id,
+                    printf('%d', CAST(balance_nano AS INTEGER) - ?),
+                    balance_nano, ?
+               FROM users WHERE telegram_user_id = ?`,
+          ).bind(crypto.randomUUID(), deposit.amount_nano, payment.timestamp, user.id),
+        ]);
+        deposit = await env.DB.prepare(
+          `SELECT id, telegram_user_id, amount_nano, status,
+                  created_at, expires_at, paid_at, transaction_hash
+             FROM deposits WHERE id = ? AND telegram_user_id = ?`,
+        ).bind(deposit.id, user.id).first();
+      } else if (deposit.expires_at + ORDER_SETTLEMENT_GRACE_SECONDS
+        < Math.floor(Date.now() / 1000)) {
+        await env.DB.prepare(
+          "UPDATE deposits SET status = 'expired' WHERE id = ? AND status = 'pending'",
+        ).bind(deposit.id).run();
+        deposit.status = "expired";
+      }
+    }
+    return json({ deposit }, 200, origin);
   }
 
   if (path === "/api/orders" && request.method === "POST") {
@@ -980,6 +1607,15 @@ async function handleApi(request, env, origin) {
       return json({ error: "Request body must be valid JSON." }, 400, origin);
     }
     const computerId = body?.computerId;
+    const durationMonths = Number.isInteger(body?.durationMonths)
+      ? body.durationMonths
+      : 1;
+    if (![1, 3, 6, 12].includes(durationMonths)) {
+      return json({ error: "Choose a rental duration of 1, 3, 6 or 12 months." }, 400, origin);
+    }
+    const promoCode = typeof body?.promoCode === "string"
+      ? body.promoCode.trim().toUpperCase()
+      : "";
     const paymentMethod = body?.paymentMethod === undefined ? "ton" : body.paymentMethod;
     if (paymentMethod !== "ton" && paymentMethod !== "balance") {
       return json({ error: "Choose TON wallet or app balance as the payment method." }, 400, origin);
@@ -1002,29 +1638,93 @@ async function handleApi(request, env, origin) {
       price = computer?.price_ton;
     }
     if (!price) return json({ error: "Unknown computer selection." }, 400, origin);
-    const amountNano = toNano(price);
+    const monthlyNano = toNano(price);
+    const originalAmountNano = (BigInt(monthlyNano) * BigInt(durationMonths)).toString();
+    let discountAmountNano = "0";
+    let promo = null;
+    if (promoCode) {
+      promo = await env.DB.prepare(
+        `SELECT code, discount_type, discount_value, bonus_nano,
+                max_uses, used_count, active, starts_at, expires_at
+           FROM promo_codes WHERE code = ?`,
+      ).bind(promoCode).first();
+      const now = Math.floor(Date.now() / 1000);
+      if (!promo || promo.active !== 1
+        || (promo.starts_at && now < promo.starts_at)
+        || (promo.expires_at && now > promo.expires_at)
+        || (promo.max_uses !== null && promo.used_count >= promo.max_uses)
+        || await env.DB.prepare(
+          "SELECT 1 FROM promo_redemptions WHERE code = ? AND telegram_user_id = ?",
+        ).bind(promoCode, user.id).first()) {
+        return json({ error: "This promo code is invalid or has already been used." }, 400, origin);
+      }
+      if (promo.discount_type === "percent") {
+        discountAmountNano = (BigInt(originalAmountNano) * BigInt(promo.discount_value)) / 100n;
+      } else {
+        discountAmountNano = promo.discount_value;
+      }
+      if (BigInt(discountAmountNano) > BigInt(originalAmountNano)) {
+        discountAmountNano = originalAmountNano;
+      }
+    }
+    const amountNano = (BigInt(originalAmountNano) - BigInt(discountAmountNano)).toString();
     const now = Math.floor(Date.now() / 1000);
     if (paymentMethod === "balance") {
       const orderId = crypto.randomUUID();
       const rentalId = crypto.randomUUID();
+      const redemptionStatements = [];
+      if (promo) {
+        redemptionStatements.push(
+          env.DB.prepare(
+            `INSERT INTO promo_redemptions (
+               id, code, telegram_user_id, order_id, discount_amount_nano,
+               bonus_nano, created_at
+             ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          ).bind(
+            crypto.randomUUID(),
+            promoCode,
+            user.id,
+            orderId,
+            discountAmountNano,
+            promo.bonus_nano,
+            now,
+          ),
+          env.DB.prepare(
+            "UPDATE promo_codes SET used_count = used_count + 1 WHERE code = ?",
+          ).bind(promoCode),
+        );
+        if (BigInt(promo.bonus_nano) > 0n) {
+          redemptionStatements.push(
+            env.DB.prepare(
+              `UPDATE users
+                  SET balance_nano = printf('%d', CAST(balance_nano AS INTEGER) + ?)
+                WHERE telegram_user_id = ?`,
+            ).bind(promo.bonus_nano, user.id),
+          );
+        }
+      }
       try {
         await env.DB.batch([
           env.DB.prepare(
             `INSERT INTO orders (
                id, telegram_user_id, telegram_username, computer_id, amount_nano,
-               status, created_at, expires_at, paid_at, payment_method
-             ) VALUES (?, ?, ?, ?, ?, 'paid', ?, ?, ?, 'balance')`,
-          ).bind(orderId, user.id, user.username, computerId, amountNano, now, now, now),
+               status, created_at, expires_at, paid_at, payment_method,
+               duration_months, original_amount_nano, discount_amount_nano, promo_code
+             ) VALUES (?, ?, ?, ?, ?, 'paid', ?, ?, ?, 'balance', ?, ?, ?, ?)`,
+          ).bind(orderId, user.id, user.username, computerId, amountNano, now, now, now,
+            durationMonths, originalAmountNano, discountAmountNano, promoCode || null),
           env.DB.prepare(
             `INSERT INTO rentals (
                id, order_id, telegram_user_id, telegram_username, computer_id,
-               start_at, end_at, provisioning_status
+               start_at, end_at, uptime_tracking_started_at, provisioning_status,
+               duration_months
              )
              SELECT ?, id, telegram_user_id, telegram_username, computer_id,
-                    paid_at, paid_at + ?, 'waiting_admin'
+                    paid_at, paid_at + ?, paid_at, 'waiting_admin', duration_months
                FROM orders WHERE id = ? AND status = 'paid'
                  AND payment_method = 'balance'`,
-          ).bind(rentalId, RENTAL_LIFETIME_SECONDS, orderId),
+          ).bind(rentalId, RENTAL_LIFETIME_SECONDS * durationMonths, orderId),
+          ...redemptionStatements,
         ]);
       } catch (error) {
         if (error instanceof Error && error.message.includes("Insufficient app balance")) {
@@ -1044,7 +1744,8 @@ async function handleApi(request, env, origin) {
           telegram_username: user.username,
           computer_id: computerId,
           start_at: now,
-          end_at: now + RENTAL_LIFETIME_SECONDS,
+          end_at: now + RENTAL_LIFETIME_SECONDS * durationMonths,
+          duration_months: durationMonths,
           provisioning_status: "waiting_admin",
         },
       }, 201, origin);
@@ -1058,9 +1759,11 @@ async function handleApi(request, env, origin) {
       `SELECT id, amount_nano, created_at, expires_at
          FROM orders
         WHERE telegram_user_id = ? AND computer_id = ? AND status = 'pending'
+          AND duration_months = ?
+          AND COALESCE(promo_code, '') = ?
           AND expires_at > ?
         ORDER BY created_at DESC LIMIT 1`,
-    ).bind(user.id, computerId, now).first();
+    ).bind(user.id, computerId, durationMonths, promoCode, now).first();
     const order = existing ?? {
       id: crypto.randomUUID(),
       amount_nano: amountNano,
@@ -1071,8 +1774,9 @@ async function handleApi(request, env, origin) {
       await env.DB.prepare(
         `INSERT INTO orders (
            id, telegram_user_id, telegram_username, computer_id, amount_nano,
-           status, created_at, expires_at
-         ) VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)`,
+           status, created_at, expires_at, duration_months,
+           original_amount_nano, discount_amount_nano, promo_code
+         ) VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?)`,
       ).bind(
         order.id,
         user.id,
@@ -1081,6 +1785,10 @@ async function handleApi(request, env, origin) {
         order.amount_nano,
         order.created_at,
         order.expires_at,
+        durationMonths,
+        originalAmountNano,
+        discountAmountNano,
+        promoCode || null,
       ).run();
     }
     return json({
@@ -1093,6 +1801,30 @@ async function handleApi(request, env, origin) {
     }, 201, origin);
   }
 
+  if (path === "/api/history" && request.method === "GET") {
+    const user = await authenticateTelegram(request, env);
+    await requireCurrentConsent(user, env);
+    const [{ results: orders }, { results: balanceEvents }] = await Promise.all([
+      env.DB.prepare(
+        `SELECT id, computer_id, amount_nano, original_amount_nano,
+                discount_amount_nano, promo_code, payment_method, status,
+                duration_months, created_at, paid_at, expires_at
+           FROM orders
+          WHERE telegram_user_id = ?
+          ORDER BY created_at DESC
+          LIMIT 100`,
+      ).bind(user.id).all(),
+      env.DB.prepare(
+        `SELECT id, previous_balance_nano, new_balance_nano, created_at
+           FROM balance_events
+          WHERE telegram_user_id = ?
+          ORDER BY created_at DESC
+          LIMIT 100`,
+      ).bind(user.id).all(),
+    ]);
+    return json({ orders, balanceEvents }, 200, origin);
+  }
+
   const orderMatch = /^\/api\/orders\/([0-9a-f-]{36})$/i.exec(path);
   if (orderMatch && request.method === "GET") {
     const user = await authenticateTelegram(request, env);
@@ -1103,13 +1835,30 @@ async function handleApi(request, env, origin) {
   if (request.method === "GET" && path === "/api/rentals") {
     const user = await authenticateTelegram(request, env);
     await requireCurrentConsent(user, env);
+    const now = Math.floor(Date.now() / 1000);
     const { results } = await env.DB.prepare(
-      `SELECT id, computer_id, start_at, end_at, provisioning_status
+      `SELECT rentals.id, rentals.computer_id, rentals.start_at, rentals.end_at,
+              rentals.provisioning_status, rentals.duration_months, rentals.renewal_count,
+              COALESCE(
+                (SELECT daily_profit_ton FROM computer_overrides
+                  WHERE computer_overrides.id = rentals.computer_id),
+                (SELECT daily_profit_ton FROM custom_computers
+                  WHERE custom_computers.id = rentals.computer_id),
+                '0'
+              ) AS daily_profit_ton
          FROM rentals
-        WHERE telegram_user_id = ?
-        ORDER BY start_at DESC
-        LIMIT 100`,
-    ).bind(user.id).all();
+        WHERE rentals.telegram_user_id = ?
+          AND (
+            rentals.end_at > ?
+            OR rentals.id IN (
+              SELECT id FROM rentals
+               WHERE telegram_user_id = ? AND end_at <= ?
+               ORDER BY start_at DESC
+               LIMIT 100
+            )
+          )
+        ORDER BY rentals.start_at DESC`,
+    ).bind(user.id, now, user.id, now).all();
     return json({ rentals: results }, 200, origin);
   }
 

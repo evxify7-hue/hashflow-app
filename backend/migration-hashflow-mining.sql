@@ -1,0 +1,67 @@
+-- HashFlow tap mining, missions, gifts and coin settings
+CREATE TABLE IF NOT EXISTS mining_accounts (
+  telegram_user_id TEXT PRIMARY KEY REFERENCES users(telegram_user_id),
+  balance_nano TEXT NOT NULL DEFAULT '0',
+  taps_total INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS coin_settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+INSERT OR IGNORE INTO coin_settings (key, value, updated_at)
+VALUES ('tap_reward_nano', '100000000', 0);
+INSERT OR IGNORE INTO coin_settings (key, value, updated_at)
+VALUES ('withdrawal_deadline', '0', 0);
+INSERT OR IGNORE INTO coin_settings (key, value, updated_at)
+VALUES ('subscription_channel', '', 0);
+
+CREATE TABLE IF NOT EXISTS mining_missions (
+  id TEXT PRIMARY KEY,
+  title_ru TEXT NOT NULL,
+  title_en TEXT NOT NULL DEFAULT '',
+  title_uk TEXT NOT NULL DEFAULT '',
+  description_ru TEXT NOT NULL DEFAULT '',
+  description_en TEXT NOT NULL DEFAULT '',
+  description_uk TEXT NOT NULL DEFAULT '',
+  condition_type TEXT NOT NULL CHECK (condition_type IN ('taps', 'referrals', 'subscription')),
+  target INTEGER NOT NULL DEFAULT 1,
+  reward_nano TEXT NOT NULL DEFAULT '0',
+  active INTEGER NOT NULL DEFAULT 1,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS mission_progress (
+  telegram_user_id TEXT NOT NULL,
+  mission_id TEXT NOT NULL REFERENCES mining_missions(id),
+  claimed_at INTEGER,
+  PRIMARY KEY (telegram_user_id, mission_id)
+);
+
+CREATE TABLE IF NOT EXISTS telegram_gifts (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  emoji TEXT NOT NULL DEFAULT '🎁',
+  price_nano TEXT NOT NULL,
+  image_url TEXT,
+  active INTEGER NOT NULL DEFAULT 1,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS gift_orders (
+  id TEXT PRIMARY KEY,
+  telegram_user_id TEXT NOT NULL REFERENCES users(telegram_user_id),
+  gift_id TEXT NOT NULL REFERENCES telegram_gifts(id),
+  price_nano TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('pending', 'approved', 'rejected', 'fulfilled')),
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS mining_missions_active_idx ON mining_missions(active, sort_order);
+CREATE INDEX IF NOT EXISTS gift_orders_status_idx ON gift_orders(status, created_at DESC);

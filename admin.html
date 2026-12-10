@@ -1,126 +1,29 @@
 <!doctype html>
 <html lang="ru">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="robots" content="noindex, nofollow" />
-    <title>HashFlow — панель администратора</title>
-    <link rel="stylesheet" href="./styles.css" />
-    <script src="./config.js" defer></script>
-    <script src="./catalog-data.js" defer></script>
-    <script src="./admin.js" defer></script>
-  </head>
+  <head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>HashFlow — администрирование</title><link rel="stylesheet" href="./styles.css" /><script src="./config.js" defer></script><script src="./admin.js" defer></script></head>
   <body>
     <main class="app-shell admin-shell">
-      <header class="topbar">
-        <a class="brand" href="./index.html" aria-label="HashFlow — главная">
-          <span class="brand-mark" aria-hidden="true">H</span>
-          <span>hash<span class="brand-accent">flow</span></span>
-        </a>
-        <span class="preview-chip">АДМИНИСТРАТОР</span>
-      </header>
+      <header class="topbar"><a class="brand" href="./index.html"><span class="brand-mark">H</span><span>hash<span class="brand-accent">flow</span></span></a><span class="preview-chip">АДМИНИСТРАТОР</span></header>
       <section class="view active">
-        <div class="page-heading">
-          <p class="eyebrow">УПРАВЛЕНИЕ СЕРВИСОМ</p>
-          <h1>Панель администратора</h1>
-          <p class="page-subtitle">Управляйте оплаченными арендами, внутренним TON-балансом пользователей, заявками на вывод и каталогом компьютеров. Баланс в приложении не является переводом TON; отправка выплат выполняется вручную после одобрения заявки.</p>
-        </div>
-        <form class="admin-auth" id="admin-auth">
-          <label class="form-field">
-            <span>Секрет администратора</span>
-            <input id="admin-secret" type="password" autocomplete="current-password" required />
-          </label>
-          <button class="primary-button" type="submit">Войти и загрузить данные</button>
-        </form>
-        <p id="admin-status" class="admin-status" role="status" aria-live="polite"></p>
+        <div class="page-heading"><p class="eyebrow">УПРАВЛЕНИЕ СЕРВИСОМ</p><h1>Панель HashFlow</h1><p class="page-subtitle">Тап‑майнинг, миссии, подарки, дедлайн монеты и заявки.</p></div>
+        <form class="admin-auth" id="admin-auth"><label class="form-field"><span>Секрет администратора</span><input id="admin-secret" type="password" required /></label><button class="primary-button" type="submit">Войти</button></form>
+        <p class="admin-status" id="admin-status"></p>
         <div id="admin-workspace" hidden>
-          <nav class="admin-nav" aria-label="Разделы панели администратора">
-            <button type="button" class="admin-nav-item active" data-admin-tab="dashboard" aria-current="page">Главная</button>
-            <button type="button" class="admin-nav-item" data-admin-tab="rentals">Аренды</button>
-            <button type="button" class="admin-nav-item" data-admin-tab="withdrawals">Заявки на вывод</button>
-            <button type="button" class="admin-nav-item" data-admin-tab="users">Пользователи и баланс</button>
-            <button type="button" class="admin-nav-item" data-admin-tab="computers">Каталог компьютеров</button>
-            <button type="button" class="admin-nav-item" data-admin-tab="terms">Соглашение</button>
-          </nav>
-          <section class="admin-page" data-admin-page="dashboard">
-            <div class="page-heading admin-dashboard-heading">
-              <p class="eyebrow">ОБЩАЯ СТАТИСТИКА</p>
-              <h2>Состояние сервиса</h2>
-            </div>
-            <div class="admin-stats-grid">
-              <article class="admin-stat-card"><span>Активные аренды</span><strong id="admin-stat-active-rentals">—</strong><small>Оплаченные сроки ещё не закончились</small></article>
-              <article class="admin-stat-card"><span>Подготовленные компьютеры в аренде</span><strong id="admin-stat-ready-rentals">—</strong><small>Активные аренды со статусом «готов»</small></article>
-              <article class="admin-stat-card"><span>Ожидают подготовки</span><strong id="admin-stat-waiting-rentals">—</strong><small>Активные оплаченные аренды</small></article>
-              <article class="admin-stat-card"><span>Всего пользователей</span><strong id="admin-stat-total-users">—</strong><small>Все зарегистрированные аккаунты</small></article>
-              <article class="admin-stat-card"><span>Активны за 30 дней</span><strong id="admin-stat-active-users">—</strong><small>Пользователи, открывавшие приложение</small></article>
-            </div>
-            <button type="button" class="secondary-button admin-stats-refresh" id="admin-stats-refresh">Обновить статистику</button>
-            <p class="admin-section-note admin-dashboard-note">Подготовленные компьютеры — это аренды, которые администратор отметил как готовые. Подключения к оборудованию и мониторинга реального майнинга пока нет, поэтому фактическую работу майнеров эта панель не проверяет.</p>
-          </section>
-          <section class="admin-page" data-admin-page="rentals" hidden>
-            <section class="admin-section" aria-labelledby="admin-rentals-title">
-          <div class="section-heading"><h2 id="admin-rentals-title">Оплаченные аренды</h2></div>
-          <p class="admin-section-note">После подготовки компьютера отметьте аренду готовой. Срок 30 дней считается с подтверждения оплаты.</p>
-          <div class="admin-rental-list" id="admin-rental-list"></div>
-            </section>
-          </section>
-          <section class="admin-page" data-admin-page="withdrawals" hidden>
-            <section class="admin-section" aria-labelledby="admin-withdrawals-title">
-          <div class="section-heading"><h2 id="admin-withdrawals-title">Заявки на вывод TON</h2></div>
-          <p class="admin-section-note">При одобрении отправьте TON вручную на указанный адрес, затем отметьте заявку как выплаченную. При отказе зарезервированная сумма автоматически вернётся пользователю.</p>
-          <div class="admin-withdrawal-list" id="admin-withdrawal-list"></div>
-            </section>
-          </section>
-          <section class="admin-page" data-admin-page="users" hidden>
-            <section class="admin-section" aria-labelledby="admin-balance-title">
-          <div class="section-heading"><h2 id="admin-balance-title">Баланс пользователя</h2></div>
-          <p class="admin-section-note">Укажите Telegram ID и новый внутренний баланс в TON. Можно выбрать пользователя из списка ниже; баланс не отправляется в кошелёк.</p>
-          <form class="admin-form" id="admin-balance-form">
-            <label class="form-field"><span>Telegram ID</span><input id="balance-user-id" name="userId" inputmode="numeric" pattern="[0-9]+" required /></label>
-            <label class="form-field"><span>Новый баланс (TON)</span><input name="balanceTon" type="number" min="0" max="99999999" step="0.000000001" required /></label>
-            <button class="primary-button" type="submit">Сохранить баланс</button>
-          </form>
-          <div class="admin-user-list" id="admin-user-list"></div>
-          <button class="secondary-button" id="admin-users-more" type="button" hidden>Загрузить ещё</button>
-            </section>
-          </section>
-          <section class="admin-page" data-admin-page="computers" hidden>
-            <section class="admin-section" aria-labelledby="admin-computer-title">
-          <div class="section-heading"><h2 id="admin-computer-title">Каталог компьютеров</h2></div>
-          <p class="admin-section-note">Уберите компьютер из каталога, чтобы остановить новые заказы, или верните его обратно. Это архивирование, а не удаление: данные и история прошлых аренд сохраняются. Здесь также можно изменить характеристики, месячную цену и оценочную доходность за день; доходность указывается вручную и не гарантирует фактическую прибыль.</p>
-          <form class="admin-form admin-computer-form" id="admin-computer-form">
-            <input name="id" type="hidden" />
-            <label class="form-field"><span>Название модели</span><input name="model" maxlength="80" required /></label>
-            <label class="form-field"><span>Категория</span><select name="filter" required><option value="budget">Бюджетный</option><option value="advanced">Продвинутый</option></select></label>
-            <label class="form-field"><span>Цена за месяц (TON)</span><input name="priceTon" type="number" min="0.000000001" max="99999999" step="0.000000001" required /></label>
-            <label class="form-field"><span>Оценочная доходность за день (TON)</span><input name="dailyProfitTon" type="number" min="0" max="99999999" step="0.000000001" required /></label>
-            <label class="form-field"><span>Видеокарта</span><input name="gpu" maxlength="80" required /></label>
-            <label class="form-field"><span>Процессор</span><input name="cpu" maxlength="80" required /></label>
-            <label class="form-field"><span>ОЗУ</span><input name="ram" maxlength="40" placeholder="32 GB DDR5" required /></label>
-            <label class="form-field"><span>Накопитель</span><input name="storage" maxlength="60" placeholder="1 TB NVMe" required /></label>
-            <label class="form-field"><span>Блок питания</span><input name="power" maxlength="40" placeholder="850 W" required /></label>
-            <label class="form-field"><span>Описание (русский)</span><input name="descriptionRu" maxlength="300" required /></label>
-            <label class="form-field"><span>Описание (English)</span><input name="descriptionEn" maxlength="300" required /></label>
-            <label class="form-field"><span>Опис (українська)</span><input name="descriptionUk" maxlength="300" required /></label>
-            <label class="form-field"><span>Цвет карточки</span><select name="color" required><option value="neon-violet">Фиолетовый</option><option value="neon-cyan">Голубой</option><option value="neon-blue">Синий</option><option value="neon-lime">Лаймовый</option><option value="neon-fuchsia">Фуксия</option><option value="neon-pink">Розовый</option><option value="neon-teal">Бирюзовый</option><option value="neon-amber">Янтарный</option><option value="neon-mint">Мятный</option><option value="neon-orange">Оранжевый</option></select></label>
-            <button class="primary-button" id="admin-computer-submit" type="submit">Добавить в каталог</button>
-            <button class="secondary-button" id="admin-computer-cancel" type="button" hidden>Отменить редактирование</button>
-          </form>
-          <div class="admin-computer-list" id="admin-computer-list"></div>
-            </section>
-          </section>
-          <section class="admin-page" data-admin-page="terms" hidden>
-            <section class="admin-section" aria-labelledby="admin-terms-title">
-          <div class="section-heading"><h2 id="admin-terms-title">Пользовательское соглашение</h2></div>
-          <p class="admin-section-note">Текст показывается при первом входе и на отдельной странице соглашения. После сохранения пользователи должны принять новую версию. Проверьте текст и его соответствие законодательству перед публикацией.</p>
-          <form class="admin-form admin-terms-form" id="admin-terms-form">
-            <label class="form-field"><span>Русский</span><textarea name="ru" rows="10" maxlength="20000" required></textarea></label>
-            <label class="form-field"><span>English</span><textarea name="en" rows="10" maxlength="20000" required></textarea></label>
-            <label class="form-field"><span>Українська</span><textarea name="uk" rows="10" maxlength="20000" required></textarea></label>
-            <button class="primary-button" id="admin-terms-submit" type="submit">Сохранить соглашение</button>
-          </form>
-            </section>
-          </section>
+          <nav class="admin-nav"><button class="admin-nav-item active" data-admin-tab="overview">Обзор</button><button class="admin-nav-item" data-admin-tab="missions">Миссии</button><button class="admin-nav-item" data-admin-tab="gifts">Подарки</button><button class="admin-nav-item" data-admin-tab="orders">Заявки подарков</button><button class="admin-nav-item" data-admin-tab="withdrawals">Выводы</button><button class="admin-nav-item" data-admin-tab="settings">Настройки монеты</button><button class="admin-nav-item" data-admin-tab="users">Пользователи</button></nav>
+
+          <section class="admin-page" data-admin-page="overview"><div class="admin-stats-grid"><article class="admin-stat-card"><span>Пользователей</span><strong id="stat-users">—</strong></article><article class="admin-stat-card"><span>Активность за 30 дней</span><strong id="stat-active">—</strong></article><article class="admin-stat-card"><span>Новые заявки подарков</span><strong id="stat-gift-orders">—</strong></article><article class="admin-stat-card"><span>Заявки вывода</span><strong id="stat-withdrawals">—</strong></article></div><button class="secondary-button" id="stats-refresh" type="button">Обновить</button></section>
+
+          <section class="admin-page" data-admin-page="missions" hidden><div class="section-heading"><h2>Управление миссиями</h2></div><form class="admin-form" id="mission-form"><input name="id" type="hidden" /><label class="form-field"><span>Название (RU)</span><input name="titleRu" maxlength="120" required /></label><label class="form-field"><span>Название (EN)</span><input name="titleEn" maxlength="120" /></label><label class="form-field"><span>Название (UK)</span><input name="titleUk" maxlength="120" /></label><label class="form-field"><span>Описание (RU)</span><textarea name="descriptionRu" rows="3" maxlength="300"></textarea></label><label class="form-field"><span>Условие</span><select name="conditionType"><option value="taps">Количество нажатий</option><option value="referrals">Приглашённые друзья</option><option value="subscription">Подписка на канал</option></select></label><label class="form-field"><span>Целевое значение</span><input name="target" type="number" min="1" value="10" required /></label><label class="form-field"><span>Награда (HFC)</span><input name="rewardHfc" type="number" min="0" step="0.00000001" value="1" required /></label><label class="form-field"><span>Порядок</span><input name="sortOrder" type="number" value="0" /></label><label class="form-field"><span>Активна</span><select name="active"><option value="true">Да</option><option value="false">Нет</option></select></label><button class="primary-button" type="submit">Сохранить миссию</button></form><div class="admin-mission-list" id="mission-list"></div></section>
+
+          <section class="admin-page" data-admin-page="gifts" hidden><div class="section-heading"><h2>Telegram-подарки</h2></div><form class="admin-form" id="gift-form"><input name="id" type="hidden" /><label class="form-field"><span>Название подарка</span><input name="title" maxlength="120" required /></label><label class="form-field"><span>Эмодзи</span><input name="emoji" maxlength="12" value="🎁" /></label><label class="form-field"><span>Цена (HFC)</span><input name="priceHfc" type="number" min="0.00000001" step="0.00000001" required /></label><label class="form-field"><span>Изображение / URL</span><input name="imageUrl" maxlength="500" /></label><label class="form-field"><span>Порядок</span><input name="sortOrder" type="number" value="0" /></label><label class="form-field"><span>Активен</span><select name="active"><option value="true">Да</option><option value="false">Нет</option></select></label><button class="primary-button" type="submit">Сохранить подарок</button></form><div class="admin-gift-list" id="gift-list"></div></section>
+
+          <section class="admin-page" data-admin-page="orders" hidden><div class="section-heading"><h2>Заявки на обмен подарков</h2></div><div class="admin-withdrawal-list" id="gift-order-list"></div></section>
+
+          <section class="admin-page" data-admin-page="withdrawals" hidden><div class="section-heading"><h2>Заявки на вывод средств</h2></div><p class="admin-section-note">Одобрение, ручная выплата или отклонение заявки.</p><div class="admin-withdrawal-list" id="withdrawal-list"></div></section>
+
+          <section class="admin-page" data-admin-page="settings" hidden><div class="section-heading"><h2>Настройки монеты</h2></div><form class="admin-form" id="settings-form"><label class="form-field"><span>Награда за одно нажатие (HFC)</span><input name="tapRewardHfc" type="number" min="0.00000001" step="0.00000001" value="0.1" required /></label><label class="form-field"><span>Дедлайн заявок на вывод</span><input name="deadline" type="datetime-local" /></label><label class="form-field"><span>Канал для подписочных миссий</span><input name="subscriptionChannel" maxlength="100" placeholder="@hashflow_channel" /></label><button class="primary-button" type="submit">Сохранить настройки</button></form></section>
+
+          <section class="admin-page" data-admin-page="users" hidden><div class="section-heading"><h2>Пользователи</h2></div><div class="admin-user-list" id="user-list"></div><button class="secondary-button" id="users-more" type="button" hidden>Ещё</button></section>
         </div>
       </section>
     </main>
