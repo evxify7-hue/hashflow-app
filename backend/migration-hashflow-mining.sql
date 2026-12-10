@@ -20,6 +20,46 @@ INSERT OR IGNORE INTO coin_settings (key, value, updated_at)
 VALUES ('withdrawal_deadline', '0', 0);
 INSERT OR IGNORE INTO coin_settings (key, value, updated_at)
 VALUES ('subscription_channel', '', 0);
+INSERT OR IGNORE INTO coin_settings (key, value, updated_at)
+VALUES ('referral_reward_nano', '100000000', 0);
+
+CREATE TABLE IF NOT EXISTS referrals (
+  referred_telegram_user_id TEXT PRIMARY KEY,
+  referrer_telegram_user_id TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+
+DROP TRIGGER IF EXISTS referrals_award_bonus;
+DROP TRIGGER IF EXISTS rentals_award_referral_bonus;
+
+CREATE TABLE IF NOT EXISTS hfc_referral_awards (
+  referred_telegram_user_id TEXT PRIMARY KEY REFERENCES users(telegram_user_id),
+  referrer_telegram_user_id TEXT NOT NULL REFERENCES users(telegram_user_id),
+  amount_nano TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+
+CREATE TRIGGER IF NOT EXISTS hfc_referrals_award_bonus
+AFTER INSERT ON referrals
+BEGIN
+  INSERT OR IGNORE INTO hfc_referral_awards (
+    referred_telegram_user_id, referrer_telegram_user_id, amount_nano, created_at
+  )
+  SELECT NEW.referred_telegram_user_id,
+         NEW.referrer_telegram_user_id,
+         COALESCE((SELECT value FROM coin_settings WHERE key = 'referral_reward_nano'), '100000000'),
+         NEW.created_at;
+
+  INSERT INTO mining_accounts (telegram_user_id, balance_nano, taps_total, updated_at)
+  SELECT NEW.referrer_telegram_user_id,
+         COALESCE((SELECT value FROM coin_settings WHERE key = 'referral_reward_nano'), '100000000'),
+         0,
+         NEW.created_at
+  ON CONFLICT(telegram_user_id) DO UPDATE SET
+    balance_nano = printf('%d', CAST(balance_nano AS INTEGER) + CAST(
+      COALESCE((SELECT value FROM coin_settings WHERE key = 'referral_reward_nano'), '100000000') AS INTEGER)),
+    updated_at = NEW.created_at;
+END;
 
 CREATE TABLE IF NOT EXISTS mining_missions (
   id TEXT PRIMARY KEY,

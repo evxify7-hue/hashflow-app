@@ -1,4 +1,4 @@
-const state = { account: null, missions: [], gifts: [], orders: [], news: [], history: [], withdrawalDeadline: 0 };
+const state = { account: null, missions: [], gifts: [], orders: [], news: [], history: [], referrals: null, withdrawalDeadline: 0 };
 
 function apiBase() {
   const value = window.APP_CONFIG?.apiBaseUrl?.trim();
@@ -149,6 +149,29 @@ function renderBalanceChart() {
   document.querySelector("#chart-balance").textContent = `${nanoToCoins(state.account?.balance_nano || "0")} HFC`;
 }
 
+function renderReferrals() {
+  if (!state.referrals) return;
+  document.querySelector("#referral-link").textContent = state.referrals.referralLink;
+  document.querySelector("#referral-count").textContent = String(state.referrals.total?.total || 0);
+  document.querySelector("#referral-bonus").textContent = nanoToCoins(state.referrals.bonusNano);
+  const list = document.querySelector("#referral-list");
+  list.replaceChildren();
+  if (!state.referrals.referrals?.length) {
+    list.innerHTML = '<article class="referral-empty">Ссылкой ещё никто не воспользовался.</article>';
+  }
+  state.referrals.referrals.forEach((item) => {
+    const row = document.createElement("article");
+    row.className = "referral-row";
+    const name = [item.first_name, item.last_name].filter(Boolean).join(" ") || (item.telegram_username ? `@${item.telegram_username}` : `ID ${item.telegram_user_id}`);
+    row.innerHTML = '<span class="referral-row-avatar"></span><div><strong></strong><small></small></div><b></b>';
+    row.querySelector(".referral-row-avatar").textContent = name.charAt(0).toUpperCase();
+    row.querySelector("strong").textContent = name;
+    row.querySelector("small").textContent = new Date(item.created_at * 1000).toLocaleDateString("ru-RU", { day:"numeric", month:"long" });
+    row.querySelector("b").textContent = `+${nanoToCoins(state.referrals.rewardNano)} HFC`;
+    list.append(row);
+  });
+}
+
 function renderAccount() {
   if (!state.account) return;
   const balance = nanoToCoins(state.account.balance_nano);
@@ -168,13 +191,16 @@ async function refresh() {
     state.missions = data.missions;
     state.gifts = data.gifts;
     state.orders = data.giftOrders;
-    const [newsData, historyData] = await Promise.all([
+    const [newsData, historyData, referralData] = await Promise.all([
       api("/api/news").catch(() => ({ news: [] })),
       api("/api/mining/history").catch(() => ({ history: [] })),
+      api("/api/referrals").catch(() => null),
     ]);
     state.news = newsData.news || [];
     state.history = historyData.history || [];
+    state.referrals = referralData;
     renderAccount();
+    renderReferrals();
     renderNews();
     renderMissions();
     renderGifts();
@@ -347,6 +373,12 @@ window.addEventListener("DOMContentLoaded", async () => {
   await setupConsent();
   await refresh();
   document.querySelector("#mine-button").addEventListener("click", tap);
+  document.querySelector("#copy-referral-link").addEventListener("click", async () => {
+    const link = document.querySelector("#referral-link").textContent;
+    if (!link.startsWith("https://")) { toast("Ссылка появится после входа через Telegram"); return; }
+    try { await navigator.clipboard.writeText(link); toast("Реферальная ссылка скопирована"); }
+    catch { toast(link); }
+  });
   document.querySelector("#copy-profile-id").addEventListener("click", async () => {
     const text = document.querySelector("#profile-telegram-id").textContent;
     const match = /(?:ID\s*)?(\d{5,})/.exec(text);

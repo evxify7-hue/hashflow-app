@@ -14,9 +14,10 @@
   <body>
     <section class="consent-gate" id="consent-gate" hidden>
       <form class="consent-card" id="consent-form">
-        <p class="eyebrow">HASHFLOW</p>
-        <h1>Добро пожаловать в HashFlow</h1>
-        <p class="page-subtitle">Подтвердите возраст и согласие с правилами сервиса.</p>
+        <div class="consent-orb" aria-hidden="true"><span>H</span></div>
+        <p class="eyebrow">НАЧНЁМ ПУТЬ В HASHFLOW</p>
+        <h1>Добро пожаловать!</h1>
+        <p class="page-subtitle">Нажимайте, майните HFC и получайте Telegram-подарки. Сначала подтвердите правила аккаунта.</p>
         <label class="consent-check"><input id="consent-age" type="checkbox" required /><span>Мне исполнилось 18 лет.</span></label>
         <label class="consent-check"><input id="consent-terms" type="checkbox" required /><span>Я принимаю <a href="./terms.html" target="_blank">Пользовательское соглашение</a>.</span></label>
         <p class="admin-status" id="consent-status"></p>
@@ -77,6 +78,14 @@
           <div class="mission-list" id="mission-list"></div>
         </section>
 
+        <section class="view" id="referrals-view">
+          <div class="page-heading"><p class="eyebrow">ПРИГЛАСИТЬ ДРУГА</p><h1>Реферальная программа</h1><p class="page-subtitle">Друг получает доступ к приложению, а вы навсегда получаете награду за каждого реферала.</p></div>
+          <article class="referral-hero"><div class="referral-icon" aria-hidden="true">↗</div><p class="card-label">ВАША ПЕРСОНАЛЬНАЯ ССЫЛКА</p><div class="referral-link-row"><code id="referral-link">Откройте приложение через Telegram</code><button class="setting-copy" id="copy-referral-link" type="button">Копировать</button></div></article>
+          <div class="referral-stats"><article class="stat-card"><span class="stat-icon purple">◎</span><p class="stat-label">Приглашено друзей</p><strong id="referral-count">0</strong></article><article class="stat-card"><span class="stat-icon cyan">✦</span><p class="stat-label">Реферальные HFC</p><strong><span id="referral-bonus">0</span> <small>HFC</small></strong></article></div>
+          <div class="section-heading"><div><p class="eyebrow">ВАШИ ДРУЗЬЯ</p><h2>История приглашений</h2></div></div>
+          <div class="referral-list" id="referral-list"></div>
+        </section>
+
         <section class="view" id="gifts-view">
           <div class="page-heading"><p class="eyebrow">МАГАЗИН</p><h1>Telegram-подарки</h1><p class="page-subtitle">Обменивайте намайненный баланс на подарки. Заявки проверяются администратором.</p></div>
           <div class="gift-grid" id="gift-grid"></div>
@@ -106,6 +115,7 @@
         <button class="nav-item active" data-view="mine"><span class="nav-icon">H</span><span>Майнинг</span></button>
         <button class="nav-item" data-view="missions"><span class="nav-icon">✓</span><span>Миссии</span></button>
         <button class="nav-item" data-view="news"><span class="nav-icon">✦</span><span>Новости</span></button>
+        <button class="nav-item" data-view="referrals"><span class="nav-icon">◎</span><span>Друзья</span></button>
         <button class="nav-item" data-view="gifts"><span class="nav-icon">◆</span><span>Подарки</span></button>
         <button class="nav-item" data-view="profile"><span class="nav-icon">●</span><span>Настройки</span></button>
       </nav>

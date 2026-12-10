@@ -775,6 +775,26 @@ async function handleApi(request, env, origin) {
     return json({ settings: Object.fromEntries(settings.results.map((item) => [item.key, item.value])) }, 200, origin);
   }
 
+  if (path === "/api/admin/referrals" && request.method === "GET") {
+    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    const [{ results: referrals }, { results: awards }] = await Promise.all([
+      env.DB.prepare(
+        `SELECT referrals.referrer_telegram_user_id, referrals.referred_telegram_user_id,
+                referrals.created_at, referrer.telegram_username AS referrer_username,
+                referred.telegram_username AS referred_username,
+                referrer.first_name AS referrer_first_name,
+                referred.first_name AS referred_first_name
+           FROM referrals
+           JOIN users referrer ON referrer.telegram_user_id = referrals.referrer_telegram_user_id
+           JOIN users referred ON referred.telegram_user_id = referrals.referred_telegram_user_id
+          ORDER BY referrals.created_at DESC LIMIT 200`,
+      ).all(),
+      env.DB.prepare("SELECT * FROM hfc_referral_awards ORDER BY created_at DESC LIMIT 200").all(),
+    ]);
+    const setting = await env.DB.prepare("SELECT value FROM coin_settings WHERE key = 'referral_reward_nano'").first();
+    return json({ referrals, awards, rewardNano: setting?.value || "100000000" }, 200, origin);
+  }
+
   if (path === "/api/admin/coin-settings" && request.method === "POST") {
     if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
     const body = await request.json();
@@ -782,6 +802,9 @@ async function handleApi(request, env, origin) {
     const statements = [];
     if (typeof body?.tapRewardNano === "string" && /^\d+$/.test(body.tapRewardNano)) {
       statements.push(env.DB.prepare("INSERT INTO coin_settings (key, value, updated_at) VALUES ('tap_reward_nano', ?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at").bind(body.tapRewardNano, now));
+    }
+    if (typeof body?.referralRewardNano === "string" && /^\d+$/.test(body.referralRewardNano)) {
+      statements.push(env.DB.prepare("INSERT INTO coin_settings (key, value, updated_at) VALUES ('referral_reward_nano', ?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at").bind(body.referralRewardNano, now));
     }
     if (typeof body?.subscriptionChannel === "string") {
       statements.push(env.DB.prepare("INSERT INTO coin_settings (key, value, updated_at) VALUES ('subscription_channel', ?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at").bind(body.subscriptionChannel.trim(), now));
@@ -983,7 +1006,7 @@ async function handleApi(request, env, origin) {
       ).bind(user.id).all(),
       env.DB.prepare(
         `SELECT COALESCE(SUM(CAST(amount_nano AS INTEGER)), 0) AS total_nano
-           FROM referral_bonus_awards WHERE referrer_telegram_user_id = ?`,
+           FROM hfc_referral_awards WHERE referrer_telegram_user_id = ?`,
       ).bind(user.id).first(),
     ]);
     return json({
@@ -991,6 +1014,7 @@ async function handleApi(request, env, origin) {
       total,
       referrals,
       bonusNano: String(bonus?.total_nano || 0),
+      rewardNano: (await env.DB.prepare("SELECT value FROM coin_settings WHERE key = 'referral_reward_nano'").first())?.value || "100000000",
     }, 200, origin);
   }
 

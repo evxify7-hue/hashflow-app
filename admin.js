@@ -97,7 +97,30 @@ async function loadNews(){
   });
 }
 
-async function loadAll(){await Promise.all([loadStats(),loadMissions(),loadGifts(),loadNews(),loadGiftOrders(),loadWithdrawals(),loadUsers(),loadSettings()])}
+async function loadReferrals(){
+  const data = await request("/api/admin/referrals");
+  document.querySelector("#admin-referral-count").textContent = String(data.referrals.length);
+  const paid = data.awards.reduce((sum,item) => sum + BigInt(item.amount_nano || "0"),0n);
+  document.querySelector("#admin-referral-paid").textContent = nanoToHfc(paid.toString());
+  document.querySelector("#admin-referral-reward").textContent = `${nanoToHfc(data.rewardNano)} HFC`;
+  document.querySelector("#referral-settings-form").elements.rewardHfc.value = nanoToHfc(data.rewardNano);
+  const list = document.querySelector("#admin-referral-list");
+  list.replaceChildren();
+  if (!data.referrals.length) list.innerHTML = '<p class="empty-state">Реферальных связей пока нет.</p>';
+  data.referrals.forEach((item) => {
+    const card=document.createElement("article");card.className="admin-referral-card";
+    const inviter=item.referrer_first_name || (item.referrer_username ? `@${item.referrer_username}` : `ID ${item.referrer_telegram_user_id}`);
+    const invited=item.referred_first_name || (item.referred_username ? `@${item.referred_username}` : `ID ${item.referred_telegram_user_id}`);
+    card.innerHTML='<div><strong></strong><span></span></div><strong class="admin-referral-award"></strong>';
+    card.querySelector("strong").textContent=`${inviter} → ${invited}`;
+    card.querySelector("span").textContent=new Date(item.created_at*1000).toLocaleString("ru-RU");
+    const award=data.awards.find((entry)=>entry.referred_telegram_user_id===item.referred_telegram_user_id);
+    card.querySelector(".admin-referral-award").textContent=`+${nanoToHfc(award?.amount_nano||data.rewardNano)} HFC`;
+    list.append(card);
+  });
+}
+
+async function loadAll(){await Promise.all([loadStats(),loadMissions(),loadGifts(),loadNews(),loadReferrals(),loadGiftOrders(),loadWithdrawals(),loadUsers(),loadSettings()])}
 
 document.querySelector("#admin-auth").addEventListener("submit",async(event)=>{event.preventDefault();secret=document.querySelector("#admin-secret").value;try{await loadAll();document.querySelector("#admin-workspace").hidden=false;status.textContent="Панель загружена."}catch(error){status.textContent=error.message}});
 document.querySelectorAll("[data-admin-tab]").forEach((button)=>button.addEventListener("click",()=>navigate(button.dataset.adminTab)));
@@ -106,6 +129,15 @@ document.querySelector("#mission-form").addEventListener("submit",async(event)=>
 document.querySelector("#gift-form").addEventListener("submit",async(event)=>{event.preventDefault();const form=new FormData(event.currentTarget);try{await request("/api/admin/gifts","POST",{id:form.get("id")||undefined,title:form.get("title"),emoji:form.get("emoji"),priceNano:hfcToNano(form.get("priceHfc")),imageUrl:form.get("imageUrl"),sortOrder:Number(form.get("sortOrder"))||0,active:form.get("active")=== "true"});status.textContent="Подарок сохранён.";event.currentTarget.reset();await loadGifts()}catch(error){status.textContent=error.message}});
 document.querySelector("#settings-form").addEventListener("submit",async(event)=>{event.preventDefault();const form=new FormData(event.currentTarget);try{const deadlineValue=form.get("deadline");const deadline=deadlineValue?Math.floor(new Date(deadlineValue).getTime()/1000):0;await request("/api/admin/coin-settings","POST",{tapRewardNano:hfcToNano(form.get("tapRewardHfc")),subscriptionChannel:String(form.get("subscriptionChannel")||""),withdrawalDeadline:deadline});status.textContent="Настройки монеты сохранены."}catch(error){status.textContent=error.message}});
 document.querySelector("#users-more").addEventListener("click",loadUsers);
+document.querySelector("#referral-settings-form").addEventListener("submit",async(event)=>{
+  event.preventDefault();
+  const form=new FormData(event.currentTarget);
+  try {
+    await request("/api/admin/coin-settings","POST",{referralRewardNano:hfcToNano(form.get("rewardHfc"))});
+    status.textContent="Награда за реферала сохранена.";
+    await loadReferrals();
+  } catch(error){status.textContent=error.message}
+});
 document.querySelector("#news-form").addEventListener("submit",async(event)=>{
   event.preventDefault();
   const form=new FormData(event.currentTarget);
