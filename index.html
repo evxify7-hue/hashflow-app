@@ -16,11 +16,12 @@
     <section class="consent-gate" id="consent-gate" hidden>
       <form class="consent-card" id="consent-form">
         <div class="consent-orb" aria-hidden="true"><span>H</span></div>
-        <p class="eyebrow">НАЧНЁМ ПУТЬ В HASHFLOW</p>
-        <h1>Добро пожаловать!</h1>
-        <p class="page-subtitle">Нажимайте, майните HFC и получайте Telegram-подарки. Сначала подтвердите правила аккаунта.</p>
-        <label class="consent-check"><input id="consent-age" type="checkbox" required /><span>Мне исполнилось 18 лет.</span></label>
-        <label class="consent-check"><input id="consent-terms" type="checkbox" required /><span>Я принимаю <a href="./terms.html" target="_blank">Пользовательское соглашение</a>.</span></label>
+        <div class="consent-language-row"><label><span class="sr-only">Язык приложения</span><select class="language-select" id="consent-language" aria-label="Язык приложения"><option value="ru">Русский</option><option value="en">English</option><option value="uk">Українська</option></select></label></div>
+        <p class="eyebrow" id="consent-eyebrow">НАЧНЁМ ПУТЬ В HASHFLOW</p>
+        <h1 id="consent-title">Добро пожаловать!</h1>
+        <p class="page-subtitle" id="consent-intro">Нажимайте, майните HFC и получайте Telegram-подарки. Сначала подтвердите правила аккаунта.</p>
+        <label class="consent-check"><input id="consent-age" type="checkbox" required /><span id="consent-age-text">Мне исполнилось 18 лет.</span></label>
+        <label class="consent-check"><input id="consent-terms" type="checkbox" required /><span id="consent-terms-text">Я принимаю <a href="./terms.html" target="_blank">Пользовательское соглашение</a>.</span></label>
         <p class="admin-status" id="consent-status"></p>
         <button class="primary-button wide-button" id="consent-submit" type="submit" disabled>Продолжить</button>
       </form>
@@ -34,7 +35,7 @@
           </span>
           <span>hash<span class="brand-accent">flow</span></span>
         </a>
-        <button class="balance-pill" data-view-link="gifts"><span class="status-dot"></span><strong id="top-balance">0.00</strong><small>HFC</small></button>
+        <div class="topbar-actions"><select class="language-select" id="app-language" aria-label="Язык приложения"><option value="ru">RU</option><option value="en">EN</option><option value="uk">UA</option></select><button class="balance-pill" data-view-link="gifts"><span class="status-dot"></span><strong id="top-balance">0.00</strong><small>HFC</small></button></div>
       </header>
 
       <main>
@@ -106,6 +107,7 @@
           <div class="profile-hero"><span class="profile-avatar" id="profile-avatar">H</span><div><p class="eyebrow">МОЙ АККАУНТ</p><h1 id="profile-name">HashFlow пользователь</h1><span id="profile-id">Telegram аккаунт</span><small id="profile-username">@пользователь</small></div></div>
           <article class="balance-card"><div><p class="card-label">МАЙНИНГ БАЛАНС</p><strong class="profile-balance"><span id="profile-balance">0.00</span> HFC</strong></div><span class="coin-icon">H</span></article>
           <div class="settings-list">
+            <label class="setting-row"><span class="setting-icon">ЯЗ</span><span><strong>Язык приложения</strong><small>Русский, English или Українська</small></span><select class="language-select" id="settings-language" aria-label="Язык приложения"><option value="ru">RU</option><option value="en">EN</option><option value="uk">UA</option></select></label>
             <article class="setting-row"><span class="setting-icon">ID</span><span><strong>Имя и Telegram ID</strong><small id="profile-telegram-id">Не авторизовано</small></span><button class="setting-copy" id="copy-profile-id" type="button">Копировать</button></article>
             <a class="setting-row" href="https://t.me/HashFlow_chanel" target="_blank" rel="noopener noreferrer"><span class="setting-icon">TG</span><span><strong>Наш Telegram-канал</strong><small>Новости, обновления и анонсы</small></span><span class="setting-arrow">→</span></a>
             <button class="setting-row" id="withdraw-button"><span class="setting-icon">↗</span><span><strong>Вывод средств</strong><small id="withdraw-note">Нажмите, чтобы создать заявку</small></span><span class="setting-arrow">→</span></button>

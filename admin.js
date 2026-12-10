@@ -138,7 +138,14 @@ async function loadReferrals(){
   });
 }
 
-async function loadAll(){await Promise.all([loadStats(),loadMissions(),loadGifts(),loadNews(),loadReferrals(),loadGiftOrders(),loadWithdrawals(),loadUsers(),loadSettings()])}
+async function loadTerms(){
+  const data=await request("/api/admin/terms");
+  const form=document.querySelector("#admin-terms-form");
+  form.elements.ru.value=data.terms.ru||"";
+  form.elements.en.value=data.terms.en||"";
+  form.elements.uk.value=data.terms.uk||"";
+}
+async function loadAll(){await Promise.all([loadStats(),loadMissions(),loadGifts(),loadNews(),loadReferrals(),loadGiftOrders(),loadWithdrawals(),loadUsers(),loadSettings(),loadTerms()])}
 
 document.querySelector("#admin-auth").addEventListener("submit",async(event)=>{event.preventDefault();secret=document.querySelector("#admin-secret").value;try{await loadAll();document.querySelector("#admin-workspace").hidden=false;status.textContent="Панель загружена."}catch(error){status.textContent=error.message}});
 document.querySelectorAll("[data-admin-tab]").forEach((button)=>button.addEventListener("click",()=>navigate(button.dataset.adminTab)));
@@ -155,6 +162,14 @@ document.querySelector("#referral-settings-form").addEventListener("submit",asyn
     await request("/api/admin/coin-settings","POST",{referralRewardNano:hfcToNano(form.get("rewardHfc"))});
     status.textContent="Награда за реферала сохранена.";
     await loadReferrals();
+  } catch(error){status.textContent=error.message}
+});
+document.querySelector("#admin-terms-form").addEventListener("submit",async(event)=>{
+  event.preventDefault();
+  const form=new FormData(event.currentTarget);
+  try {
+    await request("/api/admin/terms","POST",{ru:form.get("ru"),en:form.get("en"),uk:form.get("uk")});
+    status.textContent="Соглашение сохранено на всех языках.";
   } catch(error){status.textContent=error.message}
 });
 document.querySelector("#news-form").addEventListener("submit",async(event)=>{

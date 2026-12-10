@@ -1,4 +1,4 @@
-const state = { account: null, missions: [], gifts: [], orders: [], news: [], history: [], referrals: null, withdrawalDeadline: 0, withdrawalEnabled: true, withdrawalStartsAt: 0 };
+const state = { account: null, missions: [], gifts: [], orders: [], news: [], history: [], referrals: null, withdrawalDeadline: 0, withdrawalEnabled: true, withdrawalStartsAt: 0, language:"ru", terms: null };
 
 function apiBase() {
   const value = window.APP_CONFIG?.apiBaseUrl?.trim();
@@ -30,6 +30,46 @@ function nanoToCoins(value) {
   const fraction = nano % 100000000n;
   if (fraction === 0n) return whole.toString();
   return `${whole}.${fraction.toString().padStart(8, "0").replace(/0+$/, "")}`;
+}
+
+const appTranslations = {
+  ru:{welcome:"Привет",tap:"НАЖМИ",mine:"Майнинг",missions:"Миссии",news:"Новости",friends:"Друзья",gifts:"Подарки",settings:"Настройки",age:"Мне исполнилось 18 лет.",continue:"Продолжить",eyebrow:"НАЧНЁМ ПУТЬ В HASHFLOW",title:"Добро пожаловать!",intro:"Нажимайте, майните HFC и получайте Telegram-подарки. Сначала подтвердите правила аккаунта.",terms:"Я принимаю"},
+
+  en:{welcome:"Hello",tap:"TAP",mine:"Mining",missions:"Missions",news:"News",friends:"Friends",gifts:"Gifts",settings:"Settings",age:"I am at least 18 years old.",continue:"Continue",eyebrow:"START YOUR HASHFLOW JOURNEY",title:"Welcome!",intro:"Tap, mine HFC and exchange it for Telegram gifts. Please confirm the account rules first.",terms:"I accept"},
+
+  uk:{welcome:"Привіт",tap:"НАТИСНИ",mine:"Майнінг",missions:"Місії",news:"Новини",friends:"Друзі",gifts:"Подарунки",settings:"Налаштування",age:"Мені виповнилось 18 років.",continue:"Продовжити",eyebrow:"ПОЧНЕМО ПОДОРОЖ У HASHFLOW",title:"Ласкаво просимо!",intro:"Натискайте, майньте HFC і обмінюйте монети на подарунки Telegram. Спочатку підтвердьте правила акаунта.",terms:"Я приймаю"},
+
+};
+
+function setAppLanguage(language) {
+  const next = ["ru","en","uk"].includes(language) ? language : "ru";
+  state.language = next;
+  document.documentElement.lang = next;
+  try { localStorage.setItem("hashflow-language", next); } catch {}
+  ["app-language","settings-language","consent-language"].forEach((id) => {
+    const select = document.querySelector(`#${id}`);
+    if (select) select.value = next;
+  });
+  const text = appTranslations[next];
+  const welcomePrefix = document.querySelector("#welcome-prefix");
+  if (welcomePrefix) welcomePrefix.textContent = text.welcome;
+  const tapSmall = document.querySelector(".mine-button-core small");
+  if (tapSmall) tapSmall.textContent = text.tap;
+  const navLabels = {mine:text.mine,missions:text.missions,news:text.news,referrals:text.friends,gifts:text.gifts,profile:text.settings};
+  document.querySelectorAll("[data-view]").forEach((button) => {
+    const label = button.querySelector("span:last-child");
+    if (label) label.textContent = navLabels[button.dataset.view] || label.textContent;
+  });
+  const ageText = document.querySelector("#consent-age-text") || document.querySelector("#consent-age + span");
+  if (ageText) ageText.textContent = text.age;
+  const consentSubmit = document.querySelector("#consent-submit");
+  if (consentSubmit) consentSubmit.textContent = text.continue;
+  const consentEyebrow=document.querySelector("#consent-eyebrow");if(consentEyebrow)consentEyebrow.textContent=text.eyebrow;
+  const consentTitle=document.querySelector("#consent-title");if(consentTitle)consentTitle.textContent=text.title;
+  const consentIntro=document.querySelector("#consent-intro");if(consentIntro)consentIntro.textContent=text.intro;
+  const consentTermsText=document.querySelector("#consent-terms-text");if(consentTermsText)consentTermsText.childNodes[0].nodeValue=`${text.terms} `;
+  const termsLink=document.querySelector("#consent-terms-text a");if(termsLink)termsLink.href=`./terms.html?lang=${next}`;
+  const termsSettingLink=document.querySelector(".settings-list a[href*=\"terms.html\"]");if(termsSettingLink)termsSettingLink.href=`./terms.html?lang=${next}`;
 }
 
 function toast(message) {
@@ -353,6 +393,7 @@ async function setupConsent() {
   terms.addEventListener("change", sync);
   try {
     const termsData = await api("/api/terms");
+    state.terms = termsData;
     const profile = await api("/api/profile", { method: "POST", body: {} });
     gate.hidden = true;
     const backendProfile = profile.profile;
@@ -385,7 +426,7 @@ async function setupConsent() {
     event.preventDefault();
     submit.disabled = true;
     try {
-      await api("/api/consent", { method: "POST", body: { ageConfirmed: true } });
+      await api("/api/consent", { method: "POST", body: { ageConfirmed: true, termsAccepted: true, termsVersion: state.terms?.version } });
       await api("/api/profile", { method: "POST", body: {} });
       gate.hidden = true;
       await refresh();
@@ -397,6 +438,13 @@ async function setupConsent() {
 }
 
 window.addEventListener("DOMContentLoaded", async () => {
+  let savedLanguage = "ru";
+  try { savedLanguage = localStorage.getItem("hashflow-language") || "ru"; } catch {}
+  setAppLanguage(savedLanguage);
+  ["app-language","settings-language","consent-language"].forEach((id) => {
+    const select = document.querySelector(`#${id}`);
+    if (select) select.addEventListener("change", () => setAppLanguage(select.value));
+  });
   window.Telegram?.WebApp?.ready();
   window.Telegram?.WebApp?.expand();
   await setupConsent();
