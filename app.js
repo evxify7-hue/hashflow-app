@@ -300,6 +300,7 @@ async function setupConsent() {
     const termsData = await api("/api/terms");
     const profile = await api("/api/profile", { method: "POST", body: {} });
     gate.hidden = true;
+    const backendProfile = profile.profile;
     const telegram = window.Telegram?.WebApp;
     if (telegram?.user) {
       const name = [telegram.user.first_name, telegram.user.last_name].filter(Boolean).join(" ");
@@ -308,11 +309,19 @@ async function setupConsent() {
       document.querySelector("#profile-name").textContent = name || (telegram.user.username ? `@${telegram.user.username}` : "HashFlow пользователь");
       document.querySelector("#profile-avatar").textContent = (name || telegram.user.username || "H").charAt(0).toUpperCase();
       document.querySelector("#profile-id").textContent = `Telegram аккаунт · @${telegram.user.username || "пользователь"}`;
-      document.querySelector("#profile-telegram-id").textContent = String(telegram.user.id);
+      document.querySelector("#profile-username").textContent = telegram.user.username ? `@${telegram.user.username}` : "Имя пользователя не указано";
+      document.querySelector("#profile-telegram-id").textContent = `${name || telegram.user.username || "Пользователь"} · ID ${telegram.user.id}`;
     } else {
       document.querySelector("#welcome-name").textContent = "майнер";
       document.querySelector("#welcome-prefix").textContent = "HashFlow";
-      document.querySelector("#profile-telegram-id").textContent = "Откройте через Telegram";
+      const fallbackName = [backendProfile?.first_name, backendProfile?.last_name].filter(Boolean).join(" ")
+        || (backendProfile?.telegram_username ? `@${backendProfile.telegram_username}` : "Пользователь");
+      document.querySelector("#profile-name").textContent = fallbackName;
+      document.querySelector("#profile-id").textContent = backendProfile?.telegram_username ? `@${backendProfile.telegram_username}` : "Telegram аккаунт";
+      document.querySelector("#profile-username").textContent = backendProfile?.telegram_username ? `@${backendProfile.telegram_username}` : "Имя пользователя не указано";
+      document.querySelector("#profile-telegram-id").textContent = backendProfile?.telegram_user_id
+        ? `${fallbackName} · ID ${backendProfile.telegram_user_id}`
+        : "Откройте через Telegram";
     }
   } catch (error) {
     gate.hidden = false;
@@ -339,9 +348,10 @@ window.addEventListener("DOMContentLoaded", async () => {
   await refresh();
   document.querySelector("#mine-button").addEventListener("click", tap);
   document.querySelector("#copy-profile-id").addEventListener("click", async () => {
-    const id = document.querySelector("#profile-telegram-id").textContent;
-    if (!/^\d+$/.test(id)) { toast("Откройте приложение через Telegram"); return; }
-    try { await navigator.clipboard.writeText(id); toast("Telegram ID скопирован"); }
+    const text = document.querySelector("#profile-telegram-id").textContent;
+    const match = /(?:ID\s*)?(\d{5,})/.exec(text);
+    if (!match) { toast("Откройте приложение через Telegram"); return; }
+    try { await navigator.clipboard.writeText(match[1]); toast("Telegram ID скопирован"); }
     catch { toast(id); }
   });
   document.querySelectorAll("[data-view]").forEach((button) => button.addEventListener("click", () => navigate(button.dataset.view)));
