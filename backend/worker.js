@@ -550,6 +550,8 @@ async function handleApi(request, env, origin) {
       gifts: gifts.results,
       giftOrders: giftOrders.results,
       tapRewardNano: config.tap_reward_nano || "10000000",
+      withdrawalEnabled: (config.withdrawal_enabled || "1") === "1",
+      withdrawalStartsAt: Number(config.withdrawal_starts_at || 0),
       withdrawalDeadline: Number(config.withdrawal_deadline || 0),
     }, 200, origin);
   }
@@ -806,6 +808,15 @@ async function handleApi(request, env, origin) {
     if (typeof body?.referralRewardNano === "string" && /^\d+$/.test(body.referralRewardNano)) {
       statements.push(env.DB.prepare("INSERT INTO coin_settings (key, value, updated_at) VALUES ('referral_reward_nano', ?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at").bind(body.referralRewardNano, now));
     }
+    if (typeof body?.withdrawalEnabled === "boolean") {
+      statements.push(env.DB.prepare("INSERT INTO coin_settings (key, value, updated_at) VALUES ('withdrawal_enabled', ?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at").bind(body.withdrawalEnabled ? "1" : "0", now));
+    }
+    if (body?.withdrawalStartsAt !== undefined) {
+      const startsAt = Number(body.withdrawalStartsAt);
+      if (Number.isFinite(startsAt) && startsAt >= 0) {
+        statements.push(env.DB.prepare("INSERT INTO coin_settings (key, value, updated_at) VALUES ('withdrawal_starts_at', ?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at").bind(String(Math.floor(startsAt)), now));
+      }
+    }
     if (typeof body?.subscriptionChannel === "string") {
       statements.push(env.DB.prepare("INSERT INTO coin_settings (key, value, updated_at) VALUES ('subscription_channel', ?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at").bind(body.subscriptionChannel.trim(), now));
     }
@@ -1009,12 +1020,24 @@ async function handleApi(request, env, origin) {
            FROM hfc_referral_awards WHERE referrer_telegram_user_id = ?`,
       ).bind(user.id).first(),
     ]);
+    const { results: leaderboard } = await env.DB.prepare(
+      `SELECT referrer_telegram_user_id AS telegram_user_id,
+              COUNT(*) AS referral_count,
+              COALESCE(SUM(CAST(amount_nano AS INTEGER)), 0) AS earned_nano,
+              users.telegram_username, users.first_name
+         FROM hfc_referral_awards
+         JOIN users ON users.telegram_user_id = hfc_referral_awards.referrer_telegram_user_id
+        GROUP BY referrer_telegram_user_id
+        ORDER BY referral_count DESC, earned_nano DESC
+        LIMIT 50`,
+    ).all();
     return json({
       referralLink: `https://t.me/${env.BOT_USERNAME || "hashfloww_bot"}?startapp=ref_${user.id}`,
       total,
       referrals,
       bonusNano: String(bonus?.total_nano || 0),
       rewardNano: (await env.DB.prepare("SELECT value FROM coin_settings WHERE key = 'referral_reward_nano'").first())?.value || "100000000",
+      leaderboard,
     }, 200, origin);
   }
 
@@ -1034,7 +1057,18 @@ async function handleApi(request, env, origin) {
   if (path === "/api/withdrawals" && request.method === "POST") {
     const user = await authenticateTelegram(request, env);
     await requireCurrentConsent(user, env);
-    const deadlineSetting = await env.DB.prepare("SELECT value FROM coin_settings WHERE key = 'withdrawal_deadline'").first();
+    const [enabledSetting, startsSetting, deadlineSetting] = await Promise.all([
+      env.DB.prepare("SELECT value FROM coin_settings WHERE key = 'withdrawal_enabled'").first(),
+      env.DB.prepare("SELECT value FROM coin_settings WHERE key = 'withdrawal_starts_at'").first(),
+      env.DB.prepare("SELECT value FROM coin_settings WHERE key = 'withdrawal_deadline'").first(),
+    ]);
+    if ((enabledSetting?.value || "1") !== "1") {
+      return json({ error: "Withdrawals are disabled by administrator." }, 409, origin);
+    }
+    const withdrawalStartsAt = Number(startsSetting?.value || 0);
+    if (withdrawalStartsAt > 0 && Math.floor(Date.now() / 1000) < withdrawalStartsAt) {
+      return json({ error: "Withdrawal period has not started yet." }, 409, origin);
+    }
     const deadline = Number(deadlineSetting?.value || 0);
     if (deadline > 0 && Math.floor(Date.now() / 1000) > deadline) {
       return json({ error: "The withdrawal deadline has passed." }, 409, origin);
@@ -1163,6 +1197,23 @@ async function handleApi(request, env, origin) {
       return json({ error: `Withdrawal request is already ${current.status}.` }, 409, origin);
     }
     return json({ ok: true, status: nextStatus }, 200, origin);
+  }
+
+  const adminUserDetailMatch = /^\/api\/admin\/users\/([0-9]{1,20})$/.exec(path);
+  if (adminUserDetailMatch && request.method === "GET") {
+    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    const userId = adminUserDetailMatch[1];
+    const [profile, mining, referrals, awards, withdrawals, giftOrders] = await Promise.all([
+      env.DB.prepare("SELECT telegram_user_id, telegram_username, first_name, last_name, balance_nano, created_at, last_seen_at FROM users WHERE telegram_user_id = ?").bind(userId).first(),
+      env.DB.prepare("SELECT balance_nano, taps_total, updated_at FROM mining_accounts WHERE telegram_user_id = ?").bind(userId).first(),
+      env.DB.prepare("SELECT COUNT(*) AS total FROM referrals WHERE referrer_telegram_user_id = ?").bind(userId).first(),
+      env.DB.prepare("SELECT COALESCE(SUM(CAST(amount_nano AS INTEGER)), 0) AS total_nano FROM hfc_referral_awards WHERE referrer_telegram_user_id = ?").bind(userId).first(),
+      env.DB.prepare("SELECT id, amount_nano, wallet_address, status, created_at FROM withdrawals WHERE telegram_user_id = ? ORDER BY created_at DESC LIMIT 20").bind(userId).all(),
+      env.DB.prepare("SELECT id, gift_id, price_nano, status, created_at FROM gift_orders WHERE telegram_user_id = ? ORDER BY created_at DESC LIMIT 20").bind(userId).all(),
+    ]);
+    if (!profile) return json({ error: "User not found." }, 404, origin);
+    const latestWallet = withdrawals.results.find((item) => item.wallet_address)?.wallet_address || null;
+    return json({ profile, mining: mining || { balance_nano: "0", taps_total: 0 }, referrals: referrals?.total || 0, referralBonusNano: awards?.total_nano || "0", withdrawals: withdrawals.results, giftOrders: giftOrders.results, latestWallet }, 200, origin);
   }
 
   if (path === "/api/admin/users" && request.method === "GET") {

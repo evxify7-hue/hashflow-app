@@ -21,6 +21,10 @@ VALUES ('withdrawal_deadline', '0', 0);
 INSERT OR IGNORE INTO coin_settings (key, value, updated_at)
 VALUES ('subscription_channel', '', 0);
 INSERT OR IGNORE INTO coin_settings (key, value, updated_at)
+VALUES ('withdrawal_enabled', '1', 0);
+INSERT OR IGNORE INTO coin_settings (key, value, updated_at)
+VALUES ('withdrawal_starts_at', '0', 0);
+INSERT OR IGNORE INTO coin_settings (key, value, updated_at)
 VALUES ('referral_reward_nano', '100000000', 0);
 
 CREATE TABLE IF NOT EXISTS referrals (

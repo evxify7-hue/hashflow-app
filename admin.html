@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="ru">
-  <head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>HashFlow — администрирование</title><link rel="stylesheet" href="./styles-premium.css?v=6815946" /><script src="./config.js" defer></script><script src="./admin.js?v=6815946" defer></script></head>
+  <head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>HashFlow — администрирование</title><link rel="stylesheet" href="./styles-premium.css?v=6815946" />
+  <link rel="stylesheet" href="./styles-final-extra.css" /><script src="./config.js" defer></script><script src="./admin.js?v=6815946" defer></script></head>
   <body>
     <main class="app-shell admin-shell">
       <header class="topbar"><a class="brand" href="./index.html"><span class="brand-mark">H</span><span>hash<span class="brand-accent">flow</span></span></a><span class="preview-chip">АДМИНИСТРАТОР</span></header>
@@ -25,9 +26,9 @@
 
           <section class="admin-page" data-admin-page="withdrawals" hidden><div class="section-heading"><h2>Заявки на вывод средств</h2></div><p class="admin-section-note">Одобрение, ручная выплата или отклонение заявки.</p><div class="admin-withdrawal-list" id="withdrawal-list"></div></section>
 
-          <section class="admin-page" data-admin-page="settings" hidden><div class="section-heading"><h2>Настройки монеты</h2></div><form class="admin-form" id="settings-form"><label class="form-field"><span>Награда за одно нажатие (HFC)</span><input name="tapRewardHfc" type="number" min="0.00000001" step="0.00000001" value="0.1" required /></label><label class="form-field"><span>Дедлайн заявок на вывод</span><input name="deadline" type="datetime-local" /></label><label class="form-field"><span>Канал для подписочных миссий</span><input name="subscriptionChannel" maxlength="100" placeholder="@hashflow_channel" /></label><button class="primary-button" type="submit">Сохранить настройки</button></form></section>
+          <section class="admin-page" data-admin-page="settings" hidden><div class="section-heading"><h2>Настройки монеты</h2></div><form class="admin-form" id="settings-form"><label class="form-field"><span>Награда за одно нажатие (HFC)</span><input name="tapRewardHfc" type="number" min="0.00000001" step="0.00000001" value="0.1" required /></label><label class="form-field"><span>Кнопка вывода</span><select name="withdrawalEnabled"><option value="true">Включена</option><option value="false">Выключена</option></select></label><label class="form-field"><span>Начало вывода средств</span><input name="withdrawalStartsAt" type="datetime-local" /></label><label class="form-field"><span>Дедлайн заявок на вывод</span><input name="deadline" type="datetime-local" /></label><label class="form-field"><span>Канал для подписочных миссий</span><input name="subscriptionChannel" maxlength="100" placeholder="@hashflow_channel" /></label><button class="primary-button" type="submit">Сохранить настройки</button></form></section>
 
-          <section class="admin-page" data-admin-page="users" hidden><div class="section-heading"><h2>Пользователи</h2></div><div class="admin-user-list" id="user-list"></div><button class="secondary-button" id="users-more" type="button" hidden>Ещё</button></section>
+          <section class="admin-page" data-admin-page="users" hidden><div class="section-heading"><h2>Пользователи</h2><button class="secondary-button" id="admin-user-back" type="button" hidden>К списку</button></div><div class="admin-user-list" id="user-list"></div><article class="admin-user-profile" id="admin-user-profile" hidden></article><button class="secondary-button" id="users-more" type="button" hidden>Ещё</button></section>
         </div>
       </section>
     </main>

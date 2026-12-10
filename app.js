@@ -1,4 +1,4 @@
-const state = { account: null, missions: [], gifts: [], orders: [], news: [], history: [], referrals: null, withdrawalDeadline: 0 };
+const state = { account: null, missions: [], gifts: [], orders: [], news: [], history: [], referrals: null, withdrawalDeadline: 0, withdrawalEnabled: true, withdrawalStartsAt: 0 };
 
 function apiBase() {
   const value = window.APP_CONFIG?.apiBaseUrl?.trim();
@@ -159,6 +159,20 @@ function renderReferrals() {
   if (!state.referrals.referrals?.length) {
     list.innerHTML = '<article class="referral-empty">Ссылкой ещё никто не воспользовался.</article>';
   }
+  const leaderboard = document.querySelector("#referral-leaderboard");
+  leaderboard.replaceChildren();
+  (state.referrals.leaderboard || []).forEach((item, index) => {
+    const row = document.createElement("article");
+    row.className = "leaderboard-row";
+    const name = item.first_name || (item.telegram_username ? `@${item.telegram_username}` : `ID ${item.telegram_user_id}`);
+    row.innerHTML = '<strong class="leaderboard-place"></strong><span class="leaderboard-avatar"></span><div><strong></strong><small></small></div><b></b>';
+    row.querySelector(".leaderboard-place").textContent = String(index + 1).padStart(2, "0");
+    row.querySelector(".leaderboard-avatar").textContent = name.charAt(0).toUpperCase();
+    row.querySelector("div strong").textContent = name;
+    row.querySelector("small").textContent = `${item.referral_count} друзей`;
+    row.querySelector("b").textContent = `${nanoToCoins(item.earned_nano)} HFC`;
+    leaderboard.append(row);
+  });
   state.referrals.referrals.forEach((item) => {
     const row = document.createElement("article");
     row.className = "referral-row";
@@ -207,9 +221,16 @@ async function refresh() {
     document.querySelector("#tap-reward").textContent = `+${nanoToCoins(data.tapRewardNano)} HFC`;
     const deadline = Number(data.withdrawalDeadline || 0);
     state.withdrawalDeadline = deadline;
-    document.querySelector("#withdraw-note").textContent = deadline
+    state.withdrawalEnabled = data.withdrawalEnabled !== false;
+    state.withdrawalStartsAt = Number(data.withdrawalStartsAt || 0);
+    document.querySelector("#withdraw-button").disabled = data.withdrawalEnabled === false;
+    document.querySelector("#withdraw-note").textContent = data.withdrawalEnabled === false
+      ? "Вывод временно выключен администратором"
+      : Number(data.withdrawalStartsAt || 0) > Math.floor(Date.now() / 1000)
+        ? `Начало вывода: ${new Date(Number(data.withdrawalStartsAt) * 1000).toLocaleString("ru-RU")}`
+        : deadline
       ? `Дедлайн заявки: ${new Date(deadline * 1000).toLocaleString("ru-RU")}`
-      : "Заявки принимаются администратором";
+          : "Заявки принимаются администратором";
   } catch (error) {
     toast(error.message);
   }
@@ -228,7 +249,7 @@ async function claimMission(id) {
 function createParticles(event) {
   const stage = document.querySelector("#tap-particles");
   const rect = document.querySelector("#mine-button").getBoundingClientRect?.();
-  for (let index = 0; index < 7; index += 1) {
+  for (let index = 0; index < 14; index += 1) {
     const particle = document.createElement("span");
     particle.className = "tap-particle";
     particle.style.left = `${event?.clientX ? event.clientX - stage.getBoundingClientRect?.().left : 50}%`;
@@ -286,6 +307,14 @@ function openGiftModal(gift) {
 }
 
 function openWithdrawalModal() {
+  if (!state.withdrawalEnabled) {
+    toast("Вывод временно выключен администратором");
+    return;
+  }
+  if (state.withdrawalStartsAt > 0 && Math.floor(Date.now() / 1000) < state.withdrawalStartsAt) {
+    toast(`Вывод начнётся ${new Date(state.withdrawalStartsAt * 1000).toLocaleString("ru-RU")}`);
+    return;
+  }
   if (state.withdrawalDeadline > 0 && Math.floor(Date.now() / 1000) > state.withdrawalDeadline) {
     toast("Дедлайн заявок на вывод истёк");
     return;
