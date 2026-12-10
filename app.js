@@ -349,18 +349,33 @@ async function claimMission(id) {
   } catch (error) { toast(error.message); }
 }
 
-function createParticles(event) {
+function createParticles() {
   const stage = document.querySelector("#tap-particles");
-  const rect = document.querySelector("#mine-button").getBoundingClientRect?.();
-  for (let index = 0; index < 14; index += 1) {
+  const button = document.querySelector("#mine-button");
+  if (!stage || !button) return;
+  const stageRect = stage.getBoundingClientRect();
+  const buttonRect = button.getBoundingClientRect();
+  const centerX = buttonRect.left - stageRect.left + buttonRect.width / 2;
+  const centerY = buttonRect.top - stageRect.top + buttonRect.height / 2;
+  const launchRadius = buttonRect.width * 0.56;
+  const emojis = ["✨", "⚡", "💎", "🚀", "🌟"];
+  const sparkles = ["✦", "✧", "✴", "·"];
+  for (let index = 0; index < 16; index += 1) {
+    const angle = (index / 16) * Math.PI * 2 + (Math.random() - 0.5) * 0.16;
+    const distance = 28 + Math.random() * 55;
+    const isEmoji = index % 4 === 0;
     const particle = document.createElement("span");
-    particle.className = "tap-particle";
-    particle.style.left = `${event?.clientX ? event.clientX - stage.getBoundingClientRect?.().left : 50}%`;
-    particle.style.top = `${event?.clientY ? event.clientY - stage.getBoundingClientRect?.().top : 50}%`;
-    particle.style.setProperty("--x", `${(Math.random() - 0.5) * 120}px`);
-    particle.style.setProperty("--y", `${-30 - Math.random() * 100}px`);
+    particle.className = `tap-particle ${isEmoji ? "tap-emoji" : "tap-spark"}`;
+    particle.textContent = isEmoji
+      ? emojis[Math.floor(Math.random() * emojis.length)]
+      : sparkles[Math.floor(Math.random() * sparkles.length)];
+    particle.style.left = `${centerX + Math.cos(angle) * launchRadius}px`;
+    particle.style.top = `${centerY + Math.sin(angle) * launchRadius}px`;
+    particle.style.setProperty("--x", `${Math.cos(angle) * distance}px`);
+    particle.style.setProperty("--y", `${Math.sin(angle) * distance}px`);
+    particle.style.setProperty("--duration", `${620 + Math.random() * 320}ms`);
     stage.append(particle);
-    window.setTimeout(() => particle.remove(), 700);
+    window.setTimeout(() => particle.remove(), 1000);
   }
 }
 
@@ -368,7 +383,7 @@ async function tap(event) {
   const button = document.querySelector("#mine-button");
   button.classList.add("pressed");
   window.setTimeout(() => button.classList.remove("pressed"), 100);
-  createParticles(event);
+  createParticles();
   try {
     const data = await api("/api/mining/tap", { method: "POST", body: {} });
     state.account = data.account;
@@ -378,10 +393,10 @@ async function tap(event) {
     const rect = button.getBoundingClientRect();
     const stageRect = document.querySelector("#tap-particles").getBoundingClientRect();
     reward.textContent = `+${nanoToCoins(data.rewardNano)} HFC`;
-    reward.style.left = `${rect.left - stageRect.left + rect.width / 2}px`;
-    reward.style.top = `${rect.top - stageRect.top + 35}px`;
-    reward.style.setProperty("--x", "0px");
-    reward.style.setProperty("--y", "-90px");
+    reward.style.left = `${rect.left - stageRect.left + rect.width * 1.02}px`;
+    reward.style.top = `${rect.top - stageRect.top + rect.height / 2}px`;
+    reward.style.setProperty("--x", "28px");
+    reward.style.setProperty("--y", "-54px");
     document.querySelector("#tap-particles").append(reward);
     window.setTimeout(() => reward.remove(), 700);
   } catch (error) { toast(error.message); }

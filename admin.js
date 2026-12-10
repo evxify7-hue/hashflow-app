@@ -1,5 +1,6 @@
 let secret = "";
 let cursor = null;
+let authMode = "owner";
 
 const status = document.querySelector("#admin-status");
 function navigate(tab) {
@@ -147,7 +148,55 @@ async function loadTerms(){
 }
 async function loadAll(){await Promise.all([loadStats(),loadMissions(),loadGifts(),loadNews(),loadReferrals(),loadGiftOrders(),loadWithdrawals(),loadUsers(),loadSettings(),loadTerms()])}
 
-document.querySelector("#admin-auth").addEventListener("submit",async(event)=>{event.preventDefault();try{const login=document.querySelector("#admin-login").value.trim();const password=document.querySelector("#admin-password").value;const auth=await request("/api/admin/login","POST",{login,password});secret=auth.token;await loadAll();document.querySelector("#admin-workspace").hidden=false;status.textContent="Панель загружена."}catch(error){status.textContent=error.message}});
+function setAuthMode(mode){
+  authMode=mode;
+  const ownerMode=mode==="owner";
+  document.querySelector("#owner-secret-field").hidden=!ownerMode;
+  document.querySelector("#admin-credentials-fields").hidden=ownerMode;
+  document.querySelector("#owner-secret").required=ownerMode;
+  document.querySelector("#admin-login").required=!ownerMode;
+  document.querySelector("#admin-password").required=!ownerMode;
+  document.querySelectorAll("[data-admin-auth-mode]").forEach((button)=>{
+    const active=button.dataset.adminAuthMode===mode;
+    button.classList.toggle("active",active);
+    button.setAttribute("aria-pressed",String(active));
+  });
+}
+
+document.querySelectorAll("[data-admin-auth-mode]").forEach((button)=>button.addEventListener("click",()=>setAuthMode(button.dataset.adminAuthMode)));
+setAuthMode(authMode);
+document.querySelector("#admin-auth").addEventListener("submit",async(event)=>{
+  event.preventDefault();
+  secret="";
+  document.querySelector("#admin-workspace").hidden=true;
+  document.querySelector("#admin-accounts-tab").hidden=true;
+  status.textContent="";
+  try{
+    const ownerMode=authMode==="owner";
+    const path=ownerMode?"/api/admin/owner-login":"/api/admin/login";
+    const body=ownerMode
+      ? {secret:document.querySelector("#owner-secret").value}
+      : {login:document.querySelector("#admin-login").value.trim(),password:document.querySelector("#admin-password").value};
+    const auth=await request(path,"POST",body);
+    secret=auth.token;
+    await loadAll();
+    document.querySelector("#admin-accounts-tab").hidden=!ownerMode;
+    navigate("overview");
+    document.querySelector("#admin-workspace").hidden=false;
+    status.textContent="Панель загружена.";
+  }catch(error){secret="";status.textContent=error.message}
+});
+document.querySelector("#admin-account-form").addEventListener("submit",async(event)=>{
+  event.preventDefault();
+  const formElement=event.currentTarget;
+  const form=new FormData(formElement);
+  const accountStatus=document.querySelector("#admin-account-status");
+  try{
+    await request("/api/admin/accounts","POST",{login:form.get("login"),password:form.get("password")});
+    accountStatus.textContent="Учётная запись администратора создана.";
+    formElement.reset();
+  }catch(error){accountStatus.textContent=error.message}
+});
 document.querySelectorAll("[data-admin-tab]").forEach((button)=>button.addEventListener("click",()=>navigate(button.dataset.adminTab)));
 document.querySelector("#stats-refresh").addEventListener("click",loadStats);
 document.querySelector("#mission-form").addEventListener("submit",async(event)=>{event.preventDefault();const form=new FormData(event.currentTarget);try{await saveMission({id:form.get("id")||undefined,titleRu:form.get("titleRu"),titleEn:form.get("titleEn"),titleUk:form.get("titleUk"),descriptionRu:form.get("descriptionRu"),conditionType:form.get("conditionType"),target:form.get("target"),rewardHfc:form.get("rewardHfc"),sortOrder:form.get("sortOrder"),active:form.get("active")=== "true"});status.textContent="Миссия сохранена.";event.currentTarget.reset();await loadMissions()}catch(error){status.textContent=error.message}});

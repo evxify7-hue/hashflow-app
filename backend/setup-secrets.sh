@@ -25,7 +25,6 @@ set_secret() {
     printf '%s cannot be empty.\n' "$name" >&2
     return 1
   fi
-
   if ! printf '%s' "$value" | npx wrangler secret put "$name"; then
     unset value
     return 1
@@ -37,7 +36,5 @@ set_secret BOT_TOKEN
 set_secret TON_RECEIVER
 set_secret TONCENTER_API_KEY
 set_secret ADMIN_SECRET
-set_secret ADMIN_LOGIN
-set_secret ADMIN_PASSWORD
 
 printf 'All required Cloudflare secrets were submitted to Wrangler.\n'

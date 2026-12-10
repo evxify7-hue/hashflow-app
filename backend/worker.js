@@ -213,6 +213,23 @@ function safeEqual(left, right) {
   return difference === 0;
 }
 
+const ADMIN_PASSWORD_ITERATIONS = 120000;
+
+function hexToBytes(value) {
+  if (typeof value !== "string" || !/^(?:[0-9a-f]{2})+$/i.test(value)) return null;
+  return Uint8Array.from(value.match(/.{2}/g), (byte) => Number.parseInt(byte, 16));
+}
+
+async function hashAdminPassword(password, salt) {
+  const key = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", hash: "SHA-256", salt, iterations: ADMIN_PASSWORD_ITERATIONS },
+    key,
+    256,
+  );
+  return new Uint8Array(bits);
+}
+
 async function hmacSha256(keyBytes, message) {
   const key = await crypto.subtle.importKey(
     "raw",
@@ -290,14 +307,39 @@ function boundedText(value, maxLength) {
   return text && text.length <= maxLength ? text : null;
 }
 
-function getAdminAuth(request, env) {
-  const secret = env.ADMIN_SECRET;
+const ADMIN_SESSION_TTL_SECONDS = 12 * 60 * 60;
+
+async function createAdminSession(role, env) {
+  const expiresAt = Math.floor(Date.now() / 1000) + ADMIN_SESSION_TTL_SECONDS;
+  const payload = `${role}.${expiresAt}.${crypto.randomUUID()}`;
+  const signature = await hmacSha256(encoder.encode(env.ADMIN_SECRET), payload);
+  return `${payload}.${bytesToHex(signature)}`;
+}
+
+async function getAdminRole(request, env) {
   const authorization = request.headers.get("Authorization");
-  if (!secret || !authorization?.startsWith("Bearer ")) return false;
-  return safeEqual(
-    encoder.encode(authorization.slice("Bearer ".length)),
-    encoder.encode(secret),
-  );
+  if (!env.ADMIN_SECRET || !authorization?.startsWith("Bearer ")) return null;
+  const tokenParts = authorization.slice("Bearer ".length).split(".");
+  if (tokenParts.length !== 4 || !["owner", "admin"].includes(tokenParts[0])) return null;
+  const [role, expiryText, nonce, signatureHex] = tokenParts;
+  const expiresAt = Number(expiryText);
+  const now = Math.floor(Date.now() / 1000);
+  if (!Number.isSafeInteger(expiresAt) || expiresAt <= now
+    || expiresAt > now + ADMIN_SESSION_TTL_SECONDS + 60
+    || !/^[0-9a-f-]{36}$/i.test(nonce)) return null;
+  const suppliedSignature = hexToBytes(signatureHex);
+  if (!suppliedSignature) return null;
+  const payload = `${role}.${expiryText}.${nonce}`;
+  const expectedSignature = await hmacSha256(encoder.encode(env.ADMIN_SECRET), payload);
+  return safeEqual(expectedSignature, suppliedSignature) ? role : null;
+}
+
+async function getAdminAuth(request, env) {
+  return (await getAdminRole(request, env)) !== null;
+}
+
+async function getOwnerAuth(request, env) {
+  return (await getAdminRole(request, env)) === "owner";
 }
 
 async function getLegalTerms(env) {
@@ -653,13 +695,13 @@ async function handleApi(request, env, origin) {
   }
 
   if (path === "/api/admin/news" && request.method === "GET") {
-    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    if (!(await getAdminAuth(request, env))) return json({ error: "Unauthorized." }, 401, origin);
     const news = await env.DB.prepare("SELECT * FROM hashflow_news ORDER BY published_at DESC, created_at DESC").all();
     return json({ news: news.results }, 200, origin);
   }
 
   if (path === "/api/admin/news" && request.method === "POST") {
-    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    if (!(await getAdminAuth(request, env))) return json({ error: "Unauthorized." }, 401, origin);
     const body = await request.json();
     const titleRu = boundedText(body?.titleRu, 160);
     const textRu = boundedText(body?.textRu, 3000);
@@ -681,13 +723,13 @@ async function handleApi(request, env, origin) {
   }
 
   if (path === "/api/admin/missions" && request.method === "GET") {
-    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    if (!(await getAdminAuth(request, env))) return json({ error: "Unauthorized." }, 401, origin);
     const missions = await env.DB.prepare("SELECT * FROM mining_missions ORDER BY sort_order ASC, created_at DESC").all();
     return json({ missions: missions.results }, 200, origin);
   }
 
   if (path === "/api/admin/missions" && request.method === "POST") {
-    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    if (!(await getAdminAuth(request, env))) return json({ error: "Unauthorized." }, 401, origin);
     const body = await request.json();
     const id = typeof body?.id === "string" && /^mission-[A-Za-z0-9_-]{1,40}$/.test(body.id)
       ? body.id
@@ -713,13 +755,13 @@ async function handleApi(request, env, origin) {
   }
 
   if (path === "/api/admin/gifts" && request.method === "GET") {
-    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    if (!(await getAdminAuth(request, env))) return json({ error: "Unauthorized." }, 401, origin);
     const gifts = await env.DB.prepare("SELECT * FROM telegram_gifts ORDER BY sort_order ASC, created_at DESC").all();
     return json({ gifts: gifts.results }, 200, origin);
   }
 
   if (path === "/api/admin/gifts" && request.method === "POST") {
-    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    if (!(await getAdminAuth(request, env))) return json({ error: "Unauthorized." }, 401, origin);
     const body = await request.json();
     const title = boundedText(body?.title, 120);
     const priceNano = typeof body?.priceNano === "string" && /^\d+$/.test(body.priceNano) ? body.priceNano : "";
@@ -737,7 +779,7 @@ async function handleApi(request, env, origin) {
   }
 
   if (path === "/api/admin/gift-orders" && request.method === "GET") {
-    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    if (!(await getAdminAuth(request, env))) return json({ error: "Unauthorized." }, 401, origin);
     const orders = await env.DB.prepare(
       `SELECT gift_orders.*, users.telegram_username, users.first_name, users.last_name, telegram_gifts.title AS gift_title
        FROM gift_orders JOIN users ON users.telegram_user_id = gift_orders.telegram_user_id
@@ -749,7 +791,7 @@ async function handleApi(request, env, origin) {
 
   const giftOrderActionMatch = /^\/api\/admin\/gift-orders\/([0-9a-f-]{36})\/(approve|reject|fulfilled)$/.exec(path);
   if (giftOrderActionMatch && request.method === "POST") {
-    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    if (!(await getAdminAuth(request, env))) return json({ error: "Unauthorized." }, 401, origin);
     const [, id, action] = giftOrderActionMatch;
     const status = action === "fulfilled" ? "fulfilled" : action;
     const existingOrder = await env.DB.prepare("SELECT status FROM gift_orders WHERE id = ?").bind(id).first();
@@ -772,13 +814,13 @@ async function handleApi(request, env, origin) {
   }
 
   if (path === "/api/admin/coin-settings" && request.method === "GET") {
-    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    if (!(await getAdminAuth(request, env))) return json({ error: "Unauthorized." }, 401, origin);
     const settings = await env.DB.prepare("SELECT key, value FROM coin_settings").all();
     return json({ settings: Object.fromEntries(settings.results.map((item) => [item.key, item.value])) }, 200, origin);
   }
 
   if (path === "/api/admin/referrals" && request.method === "GET") {
-    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    if (!(await getAdminAuth(request, env))) return json({ error: "Unauthorized." }, 401, origin);
     const [{ results: referrals }, { results: awards }] = await Promise.all([
       env.DB.prepare(
         `SELECT referrals.referrer_telegram_user_id, referrals.referred_telegram_user_id,
@@ -798,7 +840,7 @@ async function handleApi(request, env, origin) {
   }
 
   if (path === "/api/admin/coin-settings" && request.method === "POST") {
-    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    if (!(await getAdminAuth(request, env))) return json({ error: "Unauthorized." }, 401, origin);
     const body = await request.json();
     const now = Math.floor(Date.now() / 1000);
     const statements = [];
@@ -830,24 +872,63 @@ async function handleApi(request, env, origin) {
     return json({ ok: true }, 200, origin);
   }
 
+  if (path === "/api/admin/owner-login" && request.method === "POST") {
+    let body;
+    try { body = await request.json(); } catch { return json({ error: "Invalid JSON." }, 400, origin); }
+    const ownerSecret = env.ADMIN_SECRET || "";
+    if (!ownerSecret) return json({ error: "Owner access is not configured." }, 503, origin);
+    const suppliedSecret = typeof body?.secret === "string" ? body.secret : "";
+    if (!safeEqual(encoder.encode(suppliedSecret), encoder.encode(ownerSecret))) {
+      return json({ error: "Incorrect owner secret." }, 401, origin);
+    }
+    return json({ ok: true, owner: true, token: await createAdminSession("owner", env) }, 200, origin);
+  }
+
   if (path === "/api/admin/login" && request.method === "POST") {
     let body;
     try { body = await request.json(); } catch { return json({ error: "Invalid JSON." }, 400, origin); }
-    const login = typeof body?.login === "string" ? body.login.trim() : "";
+    const login = typeof body?.login === "string" ? body.login.trim().toLowerCase() : "";
     const password = typeof body?.password === "string" ? body.password : "";
-    const ownerLogin = env.ADMIN_LOGIN || "";
-    const ownerPassword = env.ADMIN_PASSWORD || "";
-    if (!ownerLogin || !ownerPassword || !env.ADMIN_SECRET) {
-      return json({ error: "Admin login is not configured." }, 503, origin);
+    if (!env.ADMIN_SECRET) return json({ error: "Admin access is not configured." }, 503, origin);
+
+    const account = await env.DB.prepare(
+      "SELECT password_salt, password_hash FROM admin_accounts WHERE login = ?",
+    ).bind(login).first();
+    const salt = hexToBytes(account?.password_salt) || new Uint8Array(16);
+    const suppliedHash = await hashAdminPassword(password, salt);
+    const storedHash = hexToBytes(account?.password_hash);
+    if (!account || !storedHash || !safeEqual(suppliedHash, storedHash)) {
+      return json({ error: "Incorrect login or password." }, 401, origin);
     }
-    const loginOk = safeEqual(encoder.encode(login), encoder.encode(ownerLogin));
-    const passwordOk = safeEqual(encoder.encode(password), encoder.encode(ownerPassword));
-    if (!loginOk || !passwordOk) return json({ error: "Incorrect login or password." }, 401, origin);
-    return json({ ok: true, token: env.ADMIN_SECRET }, 200, origin);
+    return json({ ok: true, token: await createAdminSession("admin", env) }, 200, origin);
+  }
+
+  if (path === "/api/admin/accounts" && request.method === "POST") {
+    if (!env.ADMIN_SECRET) return json({ error: "Admin access is not configured." }, 503, origin);
+    if (!(await getOwnerAuth(request, env))) return json({ error: "Owner access required." }, 401, origin);
+    let body;
+    try { body = await request.json(); } catch { return json({ error: "Invalid JSON." }, 400, origin); }
+    const login = typeof body?.login === "string" ? body.login.trim().toLowerCase() : "";
+    const password = typeof body?.password === "string" ? body.password : "";
+    if (!/^[a-z0-9._-]{3,48}$/.test(login)) {
+      return json({ error: "Login must be 3-48 characters: letters, numbers, dot, underscore or hyphen." }, 400, origin);
+    }
+    if (password.length < 12 || password.length > 128) {
+      return json({ error: "Admin password must be 12-128 characters." }, 400, origin);
+    }
+    const existing = await env.DB.prepare("SELECT login FROM admin_accounts WHERE login = ?").bind(login).first();
+    if (existing) return json({ error: "That admin login already exists." }, 409, origin);
+
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const passwordHash = await hashAdminPassword(password, salt);
+    await env.DB.prepare(
+      "INSERT INTO admin_accounts (login, password_salt, password_hash, created_at) VALUES (?, ?, ?, ?)",
+    ).bind(login, bytesToHex(salt), bytesToHex(passwordHash), Math.floor(Date.now() / 1000)).run();
+    return json({ ok: true, login }, 201, origin);
   }
 
   if (path === "/api/admin/stats" && request.method === "GET") {
-    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    if (!(await getAdminAuth(request, env))) return json({ error: "Unauthorized." }, 401, origin);
     const now = Math.floor(Date.now() / 1000);
     const stats = await env.DB.prepare(
       `SELECT
@@ -863,12 +944,12 @@ async function handleApi(request, env, origin) {
   }
 
   if (path === "/api/admin/terms" && request.method === "GET") {
-    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    if (!(await getAdminAuth(request, env))) return json({ error: "Unauthorized." }, 401, origin);
     return json(await getLegalTerms(env), 200, origin);
   }
 
   if (path === "/api/admin/terms" && request.method === "POST") {
-    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    if (!(await getAdminAuth(request, env))) return json({ error: "Unauthorized." }, 401, origin);
     let body;
     try {
       body = await request.json();
@@ -1160,7 +1241,7 @@ async function handleApi(request, env, origin) {
   }
 
   if (path === "/api/admin/orders" && request.method === "GET") {
-    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    if (!(await getAdminAuth(request, env))) return json({ error: "Unauthorized." }, 401, origin);
     const { results } = await env.DB.prepare(
       `SELECT id, telegram_user_id, telegram_username, computer_id,
               start_at, end_at, provisioning_status
@@ -1173,7 +1254,7 @@ async function handleApi(request, env, origin) {
   }
 
   if (path === "/api/admin/withdrawals" && request.method === "GET") {
-    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    if (!(await getAdminAuth(request, env))) return json({ error: "Unauthorized." }, 401, origin);
     const { results } = await env.DB.prepare(
       `SELECT withdrawals.id, withdrawals.telegram_user_id, users.telegram_username,
               users.first_name, users.last_name, withdrawals.amount_nano,
@@ -1192,7 +1273,7 @@ async function handleApi(request, env, origin) {
   const withdrawalActionMatch =
     /^\/api\/admin\/withdrawals\/([0-9a-f-]{36})\/(approve|reject|paid)$/i.exec(path);
   if (withdrawalActionMatch && request.method === "POST") {
-    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    if (!(await getAdminAuth(request, env))) return json({ error: "Unauthorized." }, 401, origin);
     const [, id, action] = withdrawalActionMatch;
     const transitions = {
       approve: ["pending", "approved"],
@@ -1217,7 +1298,7 @@ async function handleApi(request, env, origin) {
 
   const adminUserDetailMatch = /^\/api\/admin\/users\/([0-9]{1,20})$/.exec(path);
   if (adminUserDetailMatch && request.method === "GET") {
-    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    if (!(await getAdminAuth(request, env))) return json({ error: "Unauthorized." }, 401, origin);
     const userId = adminUserDetailMatch[1];
     const [profile, mining, referrals, awards, withdrawals, giftOrders] = await Promise.all([
       env.DB.prepare("SELECT telegram_user_id, telegram_username, first_name, last_name, balance_nano, created_at, last_seen_at FROM users WHERE telegram_user_id = ?").bind(userId).first(),
@@ -1233,7 +1314,7 @@ async function handleApi(request, env, origin) {
   }
 
   if (path === "/api/admin/users" && request.method === "GET") {
-    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    if (!(await getAdminAuth(request, env))) return json({ error: "Unauthorized." }, 401, origin);
     const cursor = url.searchParams.get("cursor");
     const cursorMatch = cursor ? /^(\d{1,12})\.([0-9]{1,20})$/.exec(cursor) : null;
     if (cursor && !cursorMatch) return json({ error: "Invalid user-list cursor." }, 400, origin);
@@ -1263,7 +1344,7 @@ async function handleApi(request, env, origin) {
   }
 
   if (path === "/api/admin/promos" && request.method === "GET") {
-    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    if (!(await getAdminAuth(request, env))) return json({ error: "Unauthorized." }, 401, origin);
     const { results } = await env.DB.prepare(
       `SELECT code, discount_type, discount_value, bonus_nano, max_uses, used_count,
               active, starts_at, expires_at, created_at
@@ -1275,7 +1356,7 @@ async function handleApi(request, env, origin) {
   }
 
   if (path === "/api/admin/promos" && request.method === "POST") {
-    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    if (!(await getAdminAuth(request, env))) return json({ error: "Unauthorized." }, 401, origin);
     let body;
     try {
       body = await request.json();
@@ -1336,7 +1417,7 @@ async function handleApi(request, env, origin) {
 
   const promoActionMatch = /^\/api\/admin\/promos\/([A-Z0-9_-]{3,32})\/(activate|deactivate)$/i.exec(path);
   if (promoActionMatch && request.method === "POST") {
-    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    if (!(await getAdminAuth(request, env))) return json({ error: "Unauthorized." }, 401, origin);
     const active = promoActionMatch[2] === "activate" ? 1 : 0;
     const result = await env.DB.prepare(
       "UPDATE promo_codes SET active = ? WHERE code = ?",
@@ -1347,7 +1428,7 @@ async function handleApi(request, env, origin) {
 
   const userBonusMatch = /^\/api\/admin\/users\/([0-9]{1,20})\/bonus$/.exec(path);
   if (userBonusMatch && request.method === "POST") {
-    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    if (!(await getAdminAuth(request, env))) return json({ error: "Unauthorized." }, 401, origin);
     let body;
     try {
       body = await request.json();
@@ -1389,7 +1470,7 @@ async function handleApi(request, env, origin) {
 
   const userBalanceMatch = /^\/api\/admin\/users\/([0-9]{1,20})\/balance$/.exec(path);
   if (userBalanceMatch && request.method === "POST") {
-    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    if (!(await getAdminAuth(request, env))) return json({ error: "Unauthorized." }, 401, origin);
     let body;
     try {
       body = await request.json();
@@ -1422,7 +1503,7 @@ async function handleApi(request, env, origin) {
   }
 
   if (path === "/api/admin/computers" && request.method === "GET") {
-    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    if (!(await getAdminAuth(request, env))) return json({ error: "Unauthorized." }, 401, origin);
     const [{ results: computers }, { results: overrides }, { results: archived }] = await Promise.all([
       env.DB.prepare(
         `SELECT id, model, filter, gpu, cpu, ram, storage, power, price_ton,
@@ -1442,7 +1523,7 @@ async function handleApi(request, env, origin) {
 
   const computerAvailabilityMatch = /^\/api\/admin\/computers\/([A-Za-z0-9-]+)\/availability$/.exec(path);
   if (computerAvailabilityMatch && request.method === "POST") {
-    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    if (!(await getAdminAuth(request, env))) return json({ error: "Unauthorized." }, 401, origin);
     let body;
     try {
       body = await request.json();
@@ -1474,7 +1555,7 @@ async function handleApi(request, env, origin) {
   }
 
   if (path === "/api/admin/computers" && request.method === "POST") {
-    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    if (!(await getAdminAuth(request, env))) return json({ error: "Unauthorized." }, 401, origin);
     let body;
     try {
       body = await request.json();
@@ -1569,7 +1650,7 @@ async function handleApi(request, env, origin) {
 
   const readyMatch = /^\/api\/admin\/rentals\/([0-9a-f-]{36})\/ready$/i.exec(path);
   if (readyMatch && request.method === "POST") {
-    if (!getAdminAuth(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+    if (!(await getAdminAuth(request, env))) return json({ error: "Unauthorized." }, 401, origin);
     const result = await env.DB.prepare(
       `UPDATE rentals
           SET provisioning_status = 'ready', ready_at = ?
