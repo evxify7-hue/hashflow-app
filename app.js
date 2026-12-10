@@ -1,4 +1,4 @@
-const state = { account: null, profile: null, missions: [], gifts: [], orders: [], news: [], history: [], referrals: null, withdrawalDeadline: 0, withdrawalEnabled: true, withdrawalStartsAt: 0, language:"ru", terms: null };
+const state = { account: null, profile: null, missions: [], gifts: [], orders: [], news: [], history: [], referrals: null, notificationsEnabled: false, withdrawalDeadline: 0, withdrawalEnabled: true, withdrawalStartsAt: 0, language:"ru", terms: null };
 
 function apiBase() {
   const value = window.APP_CONFIG?.apiBaseUrl?.trim();
@@ -59,8 +59,31 @@ const appTranslations = {
   }
 };
 
+const featureTranslations = {
+  ru: {
+    achievementEyebrow:"ВАШЕ ДОСТИЖЕНИЕ", achievementHeading:"Команда HashFlow", achievementMetric:"ДРУЗЕЙ В КОМАНДЕ", achievementLocked:"Пригласи первого друга, чтобы открыть достижение", achievementTier1:"Первый друг в команде", achievementTier5:"Команда из 5 друзей", achievementTier10:"10 друзей в сообществе", achievementTier25:"25 друзей вместе в HashFlow", achievementPrivacy:"Карточка не содержит баланс или Telegram ID.", achievementFooter:"Играй вместе в HashFlow", downloadAchievement:"Скачать карточку", shareAchievement:"Поделиться в Telegram", achievementShareText:"Я пригласил {count} друзей в HashFlow. Присоединяйся: {link}", achievementDownloaded:"Карточка сохранена. Открываю Telegram для отправки ссылки.", achievementShareError:"Не удалось подготовить карточку.",
+    telegramNotifications:"Уведомления Telegram", notificationsDescription:"Новые миссии, статусы подарков и достижения друзей.", notificationsSaving:"Сохраняем настройку…", notificationsOn:"Уведомления включены.", notificationsOff:"Уведомления выключены.", notificationsLoadError:"Не удалось загрузить настройки уведомлений."
+  },
+  en: {
+    achievementEyebrow:"YOUR ACHIEVEMENT", achievementHeading:"HashFlow team", achievementMetric:"FRIENDS IN YOUR TEAM", achievementLocked:"Invite your first friend to unlock this achievement", achievementTier1:"First friend on your team", achievementTier5:"A team of 5 friends", achievementTier10:"10 friends in the community", achievementTier25:"25 friends together in HashFlow", achievementPrivacy:"The card does not include your balance or Telegram ID.", achievementFooter:"Play together on HashFlow", downloadAchievement:"Download card", shareAchievement:"Share to Telegram", achievementShareText:"I invited {count} friends to HashFlow. Join us: {link}", achievementDownloaded:"Card downloaded. Opening Telegram to share your link.", achievementShareError:"Could not prepare the achievement card.",
+    telegramNotifications:"Telegram notifications", notificationsDescription:"New missions, gift status updates and referral milestones.", notificationsSaving:"Saving preference…", notificationsOn:"Notifications enabled.", notificationsOff:"Notifications disabled.", notificationsLoadError:"Could not load notification preferences."
+  },
+  uk: {
+    achievementEyebrow:"ВАШЕ ДОСЯГНЕННЯ", achievementHeading:"Команда HashFlow", achievementMetric:"ДРУЗІВ У КОМАНДІ", achievementLocked:"Запросіть першого друга, щоб відкрити досягнення", achievementTier1:"Перший друг у команді", achievementTier5:"Команда з 5 друзів", achievementTier10:"10 друзів у спільноті", achievementTier25:"25 друзів разом у HashFlow", achievementPrivacy:"На картці немає балансу чи Telegram ID.", achievementFooter:"Грайте разом у HashFlow", downloadAchievement:"Завантажити картку", shareAchievement:"Поділитися в Telegram", achievementShareText:"Я запросив {count} друзів до HashFlow. Приєднуйся: {link}", achievementDownloaded:"Картку збережено. Відкриваю Telegram, щоб поділитися посиланням.", achievementShareError:"Не вдалося підготувати картку досягнення.",
+    telegramNotifications:"Сповіщення Telegram", notificationsDescription:"Нові місії, статус подарунків і реферальні досягнення.", notificationsSaving:"Зберігаємо налаштування…", notificationsOn:"Сповіщення ввімкнено.", notificationsOff:"Сповіщення вимкнено.", notificationsLoadError:"Не вдалося завантажити налаштування сповіщень."
+  }
+};
+
+Object.assign(featureTranslations.ru, { notificationsQuietHours:"Тихие часы 22:00–08:00, не чаще раза в 15 минут." });
+Object.assign(featureTranslations.en, { notificationsQuietHours:"Quiet hours 10pm–8am, at most one message every 15 minutes." });
+Object.assign(featureTranslations.uk, { notificationsQuietHours:"Тихі години 22:00–08:00, не частіше одного повідомлення за 15 хвилин." });
+
 function t(key, values = {}) {
-  const template = appTranslations[state.language]?.[key] || appTranslations.ru[key] || key;
+  const template = appTranslations[state.language]?.[key]
+    || featureTranslations[state.language]?.[key]
+    || appTranslations.ru[key]
+    || featureTranslations.ru[key]
+    || key;
   return template.replace(/\{(\w+)\}/g, (_, name) => String(values[name] ?? ""));
 }
 
@@ -229,11 +252,160 @@ function renderBalanceChart() {
   document.querySelector("#chart-balance").textContent = `${nanoToCoins(state.account?.balance_nano || "0")} HFC`;
 }
 
+function referralAchievement(count) {
+  const milestone = [25, 10, 5, 1].find((threshold) => count >= threshold) || 0;
+  return {
+    milestone,
+    title: milestone ? t(`achievementTier${milestone}`) : t("achievementLocked"),
+  };
+}
+
+function renderReferralAchievement(count) {
+  const { milestone, title } = referralAchievement(count);
+  const card = document.querySelector("#achievement-share-card");
+  const download = document.querySelector("#download-achievement");
+  const share = document.querySelector("#share-achievement");
+  document.querySelector("#achievement-count").textContent = String(count);
+  document.querySelector("#achievement-title").textContent = title;
+  card.classList.toggle("unlocked", milestone > 0);
+  card.dataset.milestone = String(milestone);
+  download.disabled = milestone === 0;
+  share.disabled = milestone === 0;
+}
+
+async function buildReferralAchievementBlob() {
+  const count = Number(state.referrals?.total?.total || 0);
+  const { milestone, title } = referralAchievement(count);
+  if (!milestone) throw new Error(t("achievementLocked"));
+
+  const canvas = document.createElement("canvas");
+  canvas.width = 1080;
+  canvas.height = 1350;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error(t("achievementShareError"));
+
+  const background = context.createLinearGradient(0, 0, canvas.width, canvas.height);
+  background.addColorStop(0, "#10151d");
+  background.addColorStop(0.55, "#1c1732");
+  background.addColorStop(1, "#12383b");
+  context.fillStyle = background;
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.strokeStyle = "rgba(111, 240, 224, .52)";
+  context.lineWidth = 3;
+  context.strokeRect(38, 38, canvas.width - 76, canvas.height - 76);
+  context.beginPath();
+  context.arc(850, 300, 235, 0, Math.PI * 2);
+  context.strokeStyle = "rgba(255, 91, 187, .26)";
+  context.lineWidth = 2;
+  context.stroke();
+  context.beginPath();
+  context.arc(850, 300, 190, 0, Math.PI * 2);
+  context.strokeStyle = "rgba(111, 240, 224, .22)";
+  context.stroke();
+
+  context.textAlign = "left";
+  context.fillStyle = "#d8fff7";
+  context.font = "700 42px Manrope, sans-serif";
+  context.fillText("HASHFLOW", 92, 130);
+  context.fillStyle = "#7debdc";
+  context.font = "700 22px Manrope, sans-serif";
+  context.fillText("COMMUNITY ACHIEVEMENT", 94, 178);
+  context.fillStyle = "#f5f7ff";
+  context.shadowColor = "rgba(102, 224, 242, .55)";
+  context.shadowBlur = 34;
+  context.font = "800 300px Manrope, sans-serif";
+  context.fillText(String(count), 88, 680);
+  context.shadowBlur = 0;
+  context.fillStyle = "#8bf4e5";
+  context.font = "800 34px Manrope, sans-serif";
+  context.fillText(t("achievementMetric"), 98, 758);
+  context.fillStyle = "#ffffff";
+  context.font = "700 48px Manrope, sans-serif";
+  const titleLines = wrapCanvasText(context, title, 890);
+  titleLines.slice(0, 2).forEach((line, index) => context.fillText(line, 98, 900 + index * 64));
+  context.fillStyle = "rgba(232, 247, 245, .76)";
+  context.font = "500 28px Manrope, sans-serif";
+  context.fillText(t("achievementFooter"), 98, 1214);
+
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error(t("achievementShareError"))), "image/png");
+  });
+}
+
+function wrapCanvasText(context, text, maxWidth) {
+  const words = text.split(/\s+/);
+  const lines = [];
+  let line = "";
+  words.forEach((word) => {
+    const candidate = line ? `${line} ${word}` : word;
+    if (line && context.measureText(candidate).width > maxWidth) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = candidate;
+    }
+  });
+  if (line) lines.push(line);
+  return lines;
+}
+
+function downloadAchievementBlob(blob) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "hashflow-friends-achievement.png";
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function shareReferralAchievement() {
+  const link = state.referrals?.referralLink;
+  if (!link?.startsWith("https://")) {
+    toast(t("referralUnavailable"));
+    return;
+  }
+  try {
+    const blob = await buildReferralAchievementBlob();
+    const file = new File([blob], "hashflow-friends-achievement.png", { type: "image/png" });
+    const shareData = {
+      title: t("achievementHeading"),
+      text: t("achievementShareText", { count: state.referrals.total?.total || 0, link }),
+      files: [file],
+    };
+    if (navigator.share && navigator.canShare?.({ files: [file] })) {
+      try {
+        await navigator.share(shareData);
+        return;
+      } catch (error) {
+        if (error.name === "AbortError") return;
+      }
+    }
+    downloadAchievementBlob(blob);
+    const telegramShareUrl = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(shareData.text)}`;
+    if (window.Telegram?.WebApp?.openTelegramLink) window.Telegram.WebApp.openTelegramLink(telegramShareUrl);
+    else window.open(telegramShareUrl, "_blank", "noopener,noreferrer");
+    toast(t("achievementDownloaded"));
+  } catch {
+    toast(t("achievementShareError"));
+  }
+}
+
+async function downloadReferralAchievement() {
+  try {
+    downloadAchievementBlob(await buildReferralAchievementBlob());
+    document.querySelector("#achievement-status").textContent = t("achievementDownloaded");
+  } catch {
+    document.querySelector("#achievement-status").textContent = t("achievementShareError");
+  }
+}
+
 function renderReferrals() {
   if (!state.referrals) return;
   document.querySelector("#referral-link").textContent = state.referrals.referralLink;
-  document.querySelector("#referral-count").textContent = String(state.referrals.total?.total || 0);
+  const referralCount = Number(state.referrals.total?.total || 0);
+  document.querySelector("#referral-count").textContent = String(referralCount);
   document.querySelector("#referral-bonus").textContent = nanoToCoins(state.referrals.bonusNano);
+  renderReferralAchievement(referralCount);
   const list = document.querySelector("#referral-list");
   list.replaceChildren();
   if (!state.referrals.referrals?.length) {
@@ -306,6 +478,49 @@ function updateWithdrawalNote() {
       : state.withdrawalDeadline
         ? t("withdrawalDeadline", { date: new Date(state.withdrawalDeadline * 1000).toLocaleString(state.language) })
         : t("withdrawalAccepting");
+}
+
+async function loadNotificationSettings() {
+  const toggle = document.querySelector("#notifications-enabled");
+  const status = document.querySelector("#notifications-status");
+  if (!toggle) return;
+  toggle.disabled = true;
+  try {
+    const data = await api("/api/notifications/settings");
+    state.notificationsEnabled = data.enabled === true;
+    toggle.checked = state.notificationsEnabled;
+    toggle.disabled = false;
+    status.textContent = t(state.notificationsEnabled ? "notificationsOn" : "notificationsOff");
+  } catch {
+    status.textContent = t("notificationsLoadError");
+  }
+}
+
+async function saveNotificationSettings() {
+  const toggle = document.querySelector("#notifications-enabled");
+  const status = document.querySelector("#notifications-status");
+  const previous = state.notificationsEnabled;
+  const enabled = toggle.checked;
+  toggle.disabled = true;
+  status.textContent = t("notificationsSaving");
+  try {
+    const data = await api("/api/notifications/settings", {
+      method: "POST",
+      body: {
+        enabled,
+        language: state.language,
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+      },
+    });
+    state.notificationsEnabled = data.enabled === true;
+    toggle.checked = state.notificationsEnabled;
+    status.textContent = t(state.notificationsEnabled ? "notificationsOn" : "notificationsOff");
+  } catch (error) {
+    toggle.checked = previous;
+    status.textContent = error.message || t("notificationsLoadError");
+  } finally {
+    toggle.disabled = false;
+  }
 }
 
 async function refresh() {
@@ -498,6 +713,7 @@ async function setupConsent() {
         ? `${fallbackName} · ID ${backendProfile.telegram_user_id}`
         : t("openThroughTelegram");
     }
+    await loadNotificationSettings();
   } catch (error) {
     gate.hidden = false;
   }
@@ -508,6 +724,7 @@ async function setupConsent() {
       await api("/api/consent", { method: "POST", body: { ageConfirmed: true, termsAccepted: true, termsVersion: state.terms?.version } });
       await api("/api/profile", { method: "POST", body: {} });
       gate.hidden = true;
+      await loadNotificationSettings();
       await refresh();
     } catch (error) {
       document.querySelector("#consent-status").textContent = error.message;
@@ -524,6 +741,7 @@ window.addEventListener("DOMContentLoaded", async () => {
     const select = document.querySelector(`#${id}`);
     if (select) select.addEventListener("change", () => setAppLanguage(select.value));
   });
+  document.querySelector("#notifications-enabled").addEventListener("change", saveNotificationSettings);
   window.Telegram?.WebApp?.ready();
   window.Telegram?.WebApp?.expand();
   await setupConsent();
@@ -535,6 +753,8 @@ window.addEventListener("DOMContentLoaded", async () => {
     try { await navigator.clipboard.writeText(link); toast(t("copiedReferral")); }
     catch { toast(link); }
   });
+  document.querySelector("#share-achievement").addEventListener("click", shareReferralAchievement);
+  document.querySelector("#download-achievement").addEventListener("click", downloadReferralAchievement);
   document.querySelector("#copy-profile-id").addEventListener("click", async () => {
     const text = document.querySelector("#profile-telegram-id").textContent;
     const match = /(?:ID\s*)?(\d{5,})/.exec(text);

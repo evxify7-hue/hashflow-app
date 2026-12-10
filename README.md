@@ -21,12 +21,15 @@ Apply all existing base migrations required by your database, then apply the new
 cd backend
 npx wrangler d1 execute hashflow-db --remote --file=./migration-hashflow-mining.sql
 npx wrangler d1 execute hashflow-db --remote --file=./migration-admin-accounts.sql
+npx wrangler d1 execute hashflow-db --remote --file=./migration-user-notifications.sql
 npx wrangler deploy
 ```
 
 ## Admin access
 
-Keep the existing `ADMIN_SECRET` Cloudflare Worker secret. The owner enters that same secret to create admin accounts; owner and admin sessions receive different HMAC-signed role tokens derived from it. Admin accounts are stored in D1 with salted PBKDF2 password hashes. Run `migration-admin-accounts.sql` before deploying the Worker.
+Keep the existing `ADMIN_SECRET` Cloudflare Worker secret. The owner enters that same secret to create admin accounts; owner and admin sessions receive different HMAC-signed role tokens derived from it. Admin accounts are stored in D1 with salted PBKDF2 password hashes.
+
+Telegram notifications are disabled by default. Users can opt in from Settings; gift status, referral milestones, and newly activated missions are queued in D1 and delivered by the five-minute Worker cron. Delivery observes the user's local quiet hours (22:00–08:00) and sends at most one message per 15 minutes. Run `migration-admin-accounts.sql` and `migration-user-notifications.sql` before deploying the Worker.
 
 ## Main API routes
 

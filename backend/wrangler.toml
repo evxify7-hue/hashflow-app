@@ -14,3 +14,6 @@ TONCENTER_API_URL = "https://toncenter.com/api/v3"
 binding = "DB"
 database_name = "hashflow-db"
 database_id = "d10c4d34-84ef-4169-b8a0-028db57b2b40"
+
+[triggers]
+crons = ["*/5 * * * *"]

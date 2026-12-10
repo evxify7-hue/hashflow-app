@@ -9,11 +9,11 @@
     <style>
       @media (max-width:680px){.topbar{position:sticky!important;left:50%!important;width:100vw!important;max-width:none!important;margin:0 0 0 -50vw!important;padding:0 16px!important}.app-shell{padding-left:16px!important;padding-right:16px!important}}
     </style>
-    <link rel="stylesheet" href="./styles-premium.css?v=196eca0" />
-    <link rel="stylesheet" href="./styles-final-extra.css?v=196eca0" />
+    <link rel="stylesheet" href="./styles-premium.css?v=196eca4" />
+    <link rel="stylesheet" href="./styles-final-extra.css?v=196eca4" />
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <script src="./config.js" defer></script>
-    <script src="./app.js?v=196ec9e" defer></script>
+    <script src="./app.js?v=196eca4" defer></script>
   </head>
   <body>
     <section class="consent-gate" id="consent-gate" hidden>
@@ -87,6 +87,13 @@
           <div class="page-heading"><p class="eyebrow" data-i18n="inviteFriend">ПРИГЛАСИТЬ ДРУГА</p><h1 data-i18n="referralProgram">Реферальная программа</h1><p class="page-subtitle" data-i18n="referralIntro">Друг получает доступ к приложению, а вы навсегда получаете награду за каждого реферала.</p></div>
           <article class="referral-hero"><div class="referral-icon" aria-hidden="true">↗</div><p class="card-label" data-i18n="personalLink">ВАША ПЕРСОНАЛЬНАЯ ССЫЛКА</p><div class="referral-link-row"><code id="referral-link" data-i18n="openTelegram">Откройте приложение через Telegram</code><button class="setting-copy" id="copy-referral-link" type="button" data-i18n="copy">Копировать</button></div></article>
           <div class="referral-stats"><article class="stat-card"><span class="stat-icon purple">◎</span><p class="stat-label" data-i18n="friendsInvited">Приглашено друзей</p><strong id="referral-count">0</strong></article><article class="stat-card"><span class="stat-icon cyan">✦</span><p class="stat-label" data-i18n="referralHfc">Реферальные HFC</p><strong><span id="referral-bonus">0</span> <small>HFC</small></strong></article></div>
+            <section class="referral-achievement" id="referral-achievement" aria-labelledby="referral-achievement-heading">
+              <div class="section-heading"><div><p class="eyebrow" data-i18n="achievementEyebrow">ВАШ ДОСТИЖЕНИЕ</p><h2 id="referral-achievement-heading" data-i18n="achievementHeading">Команда HashFlow</h2></div></div>
+              <article class="achievement-share-card" id="achievement-share-card"><span class="achievement-brand">HASHFLOW <span>COMMUNITY</span></span><span class="achievement-mark" aria-hidden="true">✦</span><strong class="achievement-count" id="achievement-count">0</strong><span class="achievement-metric" data-i18n="achievementMetric">ДРУЗЕЙ В КОМАНДЕ</span><p id="achievement-title" data-i18n="achievementLocked">Пригласи первого друга, чтобы открыть достижение</p><span class="achievement-footer" data-i18n="achievementFooter">Играй вместе в HashFlow</span></article>
+              <p class="page-subtitle" data-i18n="achievementPrivacy">Карточка не содержит баланс или Telegram ID.</p>
+              <div class="achievement-actions"><button class="secondary-button" id="download-achievement" type="button" disabled><span aria-hidden="true">↓</span> <span data-i18n="downloadAchievement">Скачать карточку</span></button><button class="primary-button" id="share-achievement" type="button" disabled><span aria-hidden="true">↗</span> <span data-i18n="shareAchievement">Поделиться в Telegram</span></button></div>
+              <p class="admin-status" id="achievement-status" role="status" aria-live="polite"></p>
+            </section>
           <div class="section-heading"><div><p class="eyebrow" data-i18n="yourFriends">ВАШИ ДРУЗЬЯ</p><h2 data-i18n="inviteHistory">История приглашений</h2></div></div>
           <div class="referral-list" id="referral-list"></div>
           <div class="section-heading"><div><p class="eyebrow" data-i18n="communityTop">ТОП КОМЬЮНИТИ</p><h2 data-i18n="friendsRanking">Рейтинг друзей</h2></div></div>
@@ -113,6 +120,7 @@
             <label class="setting-row"><span class="setting-icon">ЯЗ</span><span><strong data-i18n="appLanguage">Язык приложения</strong><small data-i18n="languageOptions">Русский, English или Українська</small></span><select class="language-select" id="settings-language" aria-label="Язык приложения" data-i18n-aria="appLanguage"><option value="ru">RU</option><option value="en">EN</option><option value="uk">UA</option></select></label>
             <article class="setting-row"><span class="setting-icon">ID</span><span><strong data-i18n="nameAndTelegramId">Имя и Telegram ID</strong><small id="profile-telegram-id" data-i18n="notAuthorized">Не авторизовано</small></span><button class="setting-copy" id="copy-profile-id" type="button" data-i18n="copy">Копировать</button></article>
             <a class="setting-row" href="https://t.me/HashFlow_chanel" target="_blank" rel="noopener noreferrer"><span class="setting-icon">TG</span><span><strong data-i18n="telegramChannel">Наш Telegram-канал</strong><small data-i18n="channelIntro">Новости, обновления и анонсы</small></span><span class="setting-arrow">→</span></a>
+              <label class="setting-row notification-setting"><span class="setting-icon" aria-hidden="true">TG</span><span><strong data-i18n="telegramNotifications">Telegram-уведомления</strong><small data-i18n="notificationsDescription">Новые миссии, статусы подарков и достижения друзей.</small><small data-i18n="notificationsQuietHours">Тихие часы 22:00–08:00, не чаще раза в 15 минут.</small><small id="notifications-status" role="status" aria-live="polite"></small></span><input class="setting-toggle" id="notifications-enabled" type="checkbox" aria-label="Telegram-уведомления" data-i18n-aria="telegramNotifications" disabled /></label>
             <button class="setting-row" id="withdraw-button"><span class="setting-icon">↗</span><span><strong data-i18n="withdrawFunds">Вывод средств</strong><small id="withdraw-note" data-i18n="withdrawalPrompt">Нажмите, чтобы создать заявку</small></span><span class="setting-arrow">→</span></button>
             <a class="setting-row terms-setting" href="./terms.html"><span class="setting-icon">§</span><span><strong data-i18n="userAgreement">Пользовательское соглашение</strong><small data-i18n="serviceRules">Правила сервиса</small></span><span class="setting-arrow">→</span></a>
           </div>

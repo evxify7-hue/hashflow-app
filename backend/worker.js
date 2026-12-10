@@ -342,6 +342,188 @@ async function getOwnerAuth(request, env) {
   return (await getAdminRole(request, env)) === "owner";
 }
 
+const TELEGRAM_NOTIFICATION_INTERVAL_SECONDS = 15 * 60;
+const TELEGRAM_NOTIFICATION_MESSAGES = {
+  ru: {
+    referral: "🎉 По вашей ссылке пришли {count} друзей. Новую карточку достижения можно отправить из раздела «Друзья».",
+    mission: "🆕 Новая миссия в HashFlow: {title}. Открыть: {url}",
+    "gift-approved": "🎁 Заявка на подарок «{title}» одобрена.",
+    "gift-rejected": "Заявка на подарок «{title}» отклонена. HFC возвращены на баланс.",
+    "gift-fulfilled": "🎁 Подарок «{title}» отмечен как выданный.",
+  },
+  en: {
+    referral: "🎉 {count} friends joined through your link. Share your new achievement card from the Friends tab.",
+    mission: "🆕 New HashFlow mission: {title}. Open: {url}",
+    "gift-approved": "🎁 Your request for “{title}” was approved.",
+    "gift-rejected": "Your request for “{title}” was declined. HFC has been returned to your balance.",
+    "gift-fulfilled": "🎁 Your “{title}” gift is marked as fulfilled.",
+  },
+  uk: {
+    referral: "🎉 За вашим посиланням прийшли {count} друзів. Нову картку досягнення можна надіслати з розділу «Друзі».",
+    mission: "🆕 Нова місія в HashFlow: {title}. Відкрити: {url}",
+    "gift-approved": "🎁 Заявку на подарунок «{title}» схвалено.",
+    "gift-rejected": "Заявку на подарунок «{title}» відхилено. HFC повернено на баланс.",
+    "gift-fulfilled": "🎁 Подарунок «{title}» позначено як виданий.",
+  },
+};
+
+function notificationAppUrl(env) {
+  return `https://t.me/${env.BOT_USERNAME || "hashfloww_bot"}?startapp`;
+}
+
+function normalizeNotificationTimeZone(value) {
+  if (typeof value !== "string" || value.length > 64) return "UTC";
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: value }).format();
+    return value;
+  } catch {
+    return "UTC";
+  }
+}
+
+function isNotificationQuietHours(timeZone, now) {
+  try {
+    const hour = Number(new Intl.DateTimeFormat("en-US", {
+      timeZone: normalizeNotificationTimeZone(timeZone),
+      hour: "2-digit",
+      hourCycle: "h23",
+    }).format(new Date(now * 1000)));
+    return hour >= 22 || hour < 8;
+  } catch {
+    return true;
+  }
+}
+
+function buildNotificationMessage(language, type, values = {}, env) {
+  const template = TELEGRAM_NOTIFICATION_MESSAGES[language]?.[type]
+    || TELEGRAM_NOTIFICATION_MESSAGES.ru[type];
+  return template.replace(/\{(\w+)\}/g, (_, key) => {
+    if (key === "url") return notificationAppUrl(env);
+    return String(values[key] ?? "");
+  });
+}
+
+async function enqueueUserNotification(env, telegramUserId, type, values = {}, now = Math.floor(Date.now() / 1000)) {
+  const preference = await env.DB.prepare(
+    "SELECT enabled, language FROM user_notification_preferences WHERE telegram_user_id = ?",
+  ).bind(telegramUserId).first();
+  if (Number(preference?.enabled) !== 1) return false;
+  const message = buildNotificationMessage(preference.language, type, values, env);
+  await env.DB.prepare(
+    `INSERT INTO telegram_notification_outbox
+       (id, telegram_user_id, message_text, created_at, attempts, next_attempt_at)
+     VALUES (?, ?, ?, ?, 0, ?)`
+  ).bind(crypto.randomUUID(), telegramUserId, message, now, now).run();
+  return true;
+}
+
+async function enqueueMissionNotifications(env, mission, now) {
+  return env.DB.prepare(
+    `INSERT OR IGNORE INTO telegram_notification_outbox
+       (id, telegram_user_id, message_text, created_at, attempts, next_attempt_at)
+     SELECT 'mission-' || ? || '-' || ? || '-' || preferences.telegram_user_id,
+            preferences.telegram_user_id,
+            CASE preferences.language
+              WHEN 'en' THEN '🆕 New HashFlow mission: ' || ? || '. Open: ' || ?
+              WHEN 'uk' THEN '🆕 Нова місія в HashFlow: ' || ? || '. Відкрити: ' || ?
+              ELSE '🆕 Новая миссия в HashFlow: ' || ? || '. Открыть: ' || ?
+            END,
+            ?, 0, ?
+       FROM user_notification_preferences AS preferences
+      WHERE preferences.enabled = 1`,
+  ).bind(
+    mission.id, now,
+    mission.title_en || mission.title_ru, notificationAppUrl(env),
+    mission.title_uk || mission.title_ru, notificationAppUrl(env),
+    mission.title_ru, notificationAppUrl(env),
+    now, now,
+  ).run();
+}
+
+async function retryOrDiscardNotification(env, notification, now) {
+  const attempts = Number(notification.attempts || 0) + 1;
+  if (attempts >= 5) {
+    await env.DB.prepare("DELETE FROM telegram_notification_outbox WHERE id = ?").bind(notification.id).run();
+    return;
+  }
+  const delaySeconds = Math.min(60 * (2 ** attempts), 60 * 60);
+  await env.DB.prepare(
+    "UPDATE telegram_notification_outbox SET attempts = ?, next_attempt_at = ? WHERE id = ?",
+  ).bind(attempts, now + delaySeconds, notification.id).run();
+}
+
+async function deliverTelegramNotifications(env) {
+  if (!env.BOT_TOKEN) return;
+  const now = Math.floor(Date.now() / 1000);
+  const { results } = await env.DB.prepare(
+    `SELECT queue.id, queue.telegram_user_id, queue.message_text, queue.attempts,
+            preferences.enabled, preferences.last_notification_at, preferences.timezone
+       FROM telegram_notification_outbox AS queue
+       LEFT JOIN user_notification_preferences AS preferences
+         ON preferences.telegram_user_id = queue.telegram_user_id
+      WHERE queue.next_attempt_at <= ?
+      ORDER BY queue.created_at ASC
+      LIMIT 20`,
+  ).bind(now).all();
+  const deliveredThisRun = new Set();
+
+  for (const notification of results) {
+    if (Number(notification.enabled) !== 1) {
+      await env.DB.prepare("DELETE FROM telegram_notification_outbox WHERE id = ?").bind(notification.id).run();
+      continue;
+    }
+    if (isNotificationQuietHours(notification.timezone, now)) {
+      await env.DB.prepare(
+        "UPDATE telegram_notification_outbox SET next_attempt_at = ? WHERE id = ?",
+      ).bind(now + 60 * 60, notification.id).run();
+      continue;
+    }
+    const lastSentAt = Number(notification.last_notification_at || 0);
+    const nextAllowedAt = lastSentAt + TELEGRAM_NOTIFICATION_INTERVAL_SECONDS;
+    if (deliveredThisRun.has(notification.telegram_user_id)) {
+      await env.DB.prepare(
+        "UPDATE telegram_notification_outbox SET next_attempt_at = ? WHERE id = ?",
+      ).bind(now + TELEGRAM_NOTIFICATION_INTERVAL_SECONDS, notification.id).run();
+      continue;
+    }
+    if (lastSentAt > 0 && now < nextAllowedAt) {
+      await env.DB.prepare(
+        "UPDATE telegram_notification_outbox SET next_attempt_at = ? WHERE id = ?",
+      ).bind(nextAllowedAt, notification.id).run();
+      continue;
+    }
+
+    try {
+      const response = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/sendMessage`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chat_id: notification.telegram_user_id,
+          text: notification.message_text,
+          disable_web_page_preview: true,
+        }),
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok || result?.ok !== true) {
+        await retryOrDiscardNotification(env, notification, now);
+        continue;
+      }
+      deliveredThisRun.add(notification.telegram_user_id);
+      await env.DB.batch([
+        env.DB.prepare("DELETE FROM telegram_notification_outbox WHERE id = ?").bind(notification.id),
+        env.DB.prepare(
+          `UPDATE user_notification_preferences
+              SET last_notification_at = ?, updated_at = ?
+            WHERE telegram_user_id = ? AND enabled = 1`,
+        ).bind(now, now, notification.telegram_user_id),
+      ]);
+    } catch (error) {
+      await retryOrDiscardNotification(env, notification, now);
+      console.warn("Telegram notification delivery failed.", error instanceof Error ? error.message : "Unknown error.");
+    }
+  }
+}
+
 async function getLegalTerms(env) {
   const terms = await env.DB.prepare(
     `SELECT version, terms_ru, terms_en, terms_uk
@@ -741,6 +923,8 @@ async function handleApi(request, env, origin) {
       return json({ error: "Provide a title, condition and target." }, 400, origin);
     }
     const now = Math.floor(Date.now() / 1000);
+    const previousMission = await env.DB.prepare("SELECT active FROM mining_missions WHERE id = ?").bind(id).first();
+    const shouldNotifyUsers = body.active !== false && Number(previousMission?.active || 0) !== 1;
     await env.DB.prepare(
       `INSERT INTO mining_missions (id, title_ru, title_en, title_uk, description_ru, description_en, description_uk, condition_type, target, reward_nano, active, sort_order, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -751,6 +935,18 @@ async function handleApi(request, env, origin) {
     ).bind(id, boundedText(body.titleRu, 120), boundedText(body.titleEn, 120) || "", boundedText(body.titleUk, 120) || "",
       boundedText(body.descriptionRu, 300) || "", boundedText(body.descriptionEn, 300) || "", boundedText(body.descriptionUk, 300) || "",
       conditionType, target, rewardNano, body.active === false ? 0 : 1, Number(body.sortOrder) || 0, now).run();
+    if (shouldNotifyUsers) {
+      try {
+        await enqueueMissionNotifications(env, {
+          id,
+          title_ru: boundedText(body.titleRu, 120),
+          title_en: boundedText(body.titleEn, 120) || "",
+          title_uk: boundedText(body.titleUk, 120) || "",
+        }, now);
+      } catch (error) {
+        console.warn("Could not queue new mission notifications.", error instanceof Error ? error.message : "Unknown error.");
+      }
+    }
     return json({ ok: true, id }, 200, origin);
   }
 
@@ -793,8 +989,10 @@ async function handleApi(request, env, origin) {
   if (giftOrderActionMatch && request.method === "POST") {
     if (!(await getAdminAuth(request, env))) return json({ error: "Unauthorized." }, 401, origin);
     const [, id, action] = giftOrderActionMatch;
-    const status = action === "fulfilled" ? "fulfilled" : action;
-    const existingOrder = await env.DB.prepare("SELECT status FROM gift_orders WHERE id = ?").bind(id).first();
+    const status = action === "approve" ? "approved" : action === "reject" ? "rejected" : "fulfilled";
+    const existingOrder = await env.DB.prepare(
+      "SELECT status, telegram_user_id, gift_id, price_nano FROM gift_orders WHERE id = ?",
+    ).bind(id).first();
     if (!existingOrder) return json({ error: "Gift order not found." }, 404, origin);
     const current = status === "rejected"
       ? (existingOrder.status === "approved" ? "approved" : "pending")
@@ -807,8 +1005,13 @@ async function handleApi(request, env, origin) {
       return json({ error: `Gift order is already ${existing.status}.` }, 409, origin);
     }
     if (status === "rejected") {
-      const order = await env.DB.prepare("SELECT telegram_user_id, price_nano FROM gift_orders WHERE id = ?").bind(id).first();
-      if (order) await env.DB.prepare("UPDATE mining_accounts SET balance_nano = printf('%d', CAST(balance_nano AS INTEGER) + CAST(? AS INTEGER)) WHERE telegram_user_id = ?").bind(order.price_nano, order.telegram_user_id).run();
+      await env.DB.prepare("UPDATE mining_accounts SET balance_nano = printf('%d', CAST(balance_nano AS INTEGER) + CAST(? AS INTEGER)) WHERE telegram_user_id = ?").bind(existingOrder.price_nano, existingOrder.telegram_user_id).run();
+    }
+    try {
+      const gift = await env.DB.prepare("SELECT title FROM telegram_gifts WHERE id = ?").bind(existingOrder.gift_id).first();
+      await enqueueUserNotification(env, existingOrder.telegram_user_id, `gift-${status}`, { title: gift?.title || "Telegram gift" });
+    } catch (error) {
+      console.warn("Could not queue gift status notification.", error instanceof Error ? error.message : "Unknown error.");
     }
     return json({ ok: true, status }, 200, origin);
   }
@@ -1038,7 +1241,9 @@ async function handleApi(request, env, origin) {
          last_seen_at = excluded.last_seen_at`,
     ).bind(user.id, user.username, user.firstName, user.lastName, now, now)];
     const referralMatch = /^ref_(\d{1,20})$/.exec(user.startParam || "");
+    let referralStatementIndex = -1;
     if (referralMatch && referralMatch[1] !== user.id) {
+      referralStatementIndex = statements.length;
       statements.push(env.DB.prepare(
         `INSERT OR IGNORE INTO referrals (
            referrer_telegram_user_id, referred_telegram_user_id, created_at
@@ -1049,7 +1254,20 @@ async function handleApi(request, env, origin) {
           )`,
       ).bind(referralMatch[1], user.id, now, referralMatch[1]));
     }
-    await env.DB.batch(statements);
+    const profileWrites = await env.DB.batch(statements);
+    if (referralStatementIndex >= 0
+      && Number(profileWrites[referralStatementIndex]?.meta?.changes || 0) > 0) {
+      try {
+        const { total } = await env.DB.prepare(
+          "SELECT COUNT(*) AS total FROM referrals WHERE referrer_telegram_user_id = ?",
+        ).bind(referralMatch[1]).first();
+        if ([1, 5, 10, 25, 50, 100].includes(Number(total))) {
+          await enqueueUserNotification(env, referralMatch[1], "referral", { count: Number(total) }, now);
+        }
+      } catch (error) {
+        console.warn("Could not queue referral notification.", error instanceof Error ? error.message : "Unknown error.");
+      }
+    }
     const profile = await env.DB.prepare(
       `SELECT telegram_user_id, telegram_username, first_name, last_name, balance_nano
          FROM users WHERE telegram_user_id = ?`,
@@ -1136,6 +1354,46 @@ async function handleApi(request, env, origin) {
       rewardNano: (await env.DB.prepare("SELECT value FROM coin_settings WHERE key = 'referral_reward_nano'").first())?.value || "100000000",
       leaderboard,
     }, 200, origin);
+  }
+
+  if (path === "/api/notifications/settings" && request.method === "GET") {
+    const user = await authenticateTelegram(request, env);
+    await requireCurrentConsent(user, env);
+    const preference = await env.DB.prepare(
+      "SELECT enabled, language, timezone FROM user_notification_preferences WHERE telegram_user_id = ?",
+    ).bind(user.id).first();
+    return json({
+      enabled: Number(preference?.enabled) === 1,
+      language: ["ru", "en", "uk"].includes(preference?.language) ? preference.language : "ru",
+      timezone: normalizeNotificationTimeZone(preference?.timezone),
+    }, 200, origin);
+  }
+
+  if (path === "/api/notifications/settings" && request.method === "POST") {
+    const user = await authenticateTelegram(request, env);
+    await requireCurrentConsent(user, env);
+    let body;
+    try { body = await request.json(); } catch { return json({ error: "Invalid JSON." }, 400, origin); }
+    if (typeof body?.enabled !== "boolean") return json({ error: "Choose whether to enable notifications." }, 400, origin);
+    const language = ["ru", "en", "uk"].includes(body.language) ? body.language : "ru";
+    const timezone = normalizeNotificationTimeZone(body.timezone);
+    const now = Math.floor(Date.now() / 1000);
+    await env.DB.prepare(
+      `INSERT INTO user_notification_preferences
+         (telegram_user_id, enabled, language, timezone, last_notification_at, updated_at)
+       VALUES (?, ?, ?, ?, 0, ?)
+       ON CONFLICT(telegram_user_id) DO UPDATE SET
+         enabled = excluded.enabled,
+         language = excluded.language,
+         timezone = excluded.timezone,
+         updated_at = excluded.updated_at`,
+    ).bind(user.id, body.enabled ? 1 : 0, language, timezone, now).run();
+    if (!body.enabled) {
+      await env.DB.prepare(
+        "DELETE FROM telegram_notification_outbox WHERE telegram_user_id = ?",
+      ).bind(user.id).run();
+    }
+    return json({ ok: true, enabled: body.enabled, language, timezone }, 200, origin);
   }
 
   if (path === "/api/withdrawals" && request.method === "GET") {
@@ -2085,6 +2343,11 @@ async function handleApi(request, env, origin) {
 }
 
 export default {
+  async scheduled(_controller, env, context) {
+    context.waitUntil(deliverTelegramNotifications(env).catch((error) => {
+      console.error("Telegram notification outbox failed.", error instanceof Error ? error.message : "Unknown error.");
+    }));
+  },
   async fetch(request, env) {
     const origin = isAllowedOrigin(request, env);
     if (request.method === "OPTIONS") return corsPreflight(request, env);
