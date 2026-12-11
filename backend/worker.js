@@ -539,13 +539,22 @@ async function getLegalTerms(env) {
   };
 }
 
+function normalizeTelegramSubscriptionChannel(channel) {
+  const value = String(channel || "").trim();
+  if (!value) return "";
+  if (/^[-0-9]/.test(value)) return value;
+  const match = /^https?:\/\/t\.me\/(?:\+)?([^/?#]+)/i.exec(value);
+  if (match?.[1]) return `@${match[1].replace(/^@/, "")}`;
+  return value.startsWith("@") ? value : `@${value}`;
+}
+
 async function isTelegramSubscriptionActive(userId, channel, env) {
   if (!channel || !env.BOT_TOKEN) return false;
   try {
     const response = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/getChatMember`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ chat_id: channel, user_id: Number(userId) }),
+      body: JSON.stringify({ chat_id: normalizeTelegramSubscriptionChannel(channel), user_id: Number(userId) }),
     });
     const data = await response.json();
     return Boolean(data.ok && ["creator", "administrator", "member", "restricted"].includes(data.result?.status));
@@ -753,11 +762,13 @@ async function handleApi(request, env, origin) {
         ).bind(user.id, ...missionIds).all()
       : { results: [] };
     const progressByMission = new Map(progress.results.map((item) => [item.mission_id, item.claimed_at]));
-    let subscriptionActive = false;
-    if (missions.results.some((mission) => mission.condition_type === "subscription")) {
-      subscriptionActive = await isTelegramSubscriptionActive(user.id, config.subscription_channel || "", env);
-    }
-    const enrichedMissions = missions.results.map((mission) => {
+    const enrichedMissions = [];
+    for (const mission of missions.results) {
+      let subscriptionActive = false;
+      if (mission.condition_type === "subscription") {
+        const channel = mission.subscription_url || config.subscription_channel || "";
+        subscriptionActive = await isTelegramSubscriptionActive(user.id, channel, env);
+      }
       const current = mission.condition_type === "taps"
         ? account.taps_total
         : mission.condition_type === "referrals"
@@ -765,12 +776,12 @@ async function handleApi(request, env, origin) {
           : mission.condition_type === "subscription"
             ? (subscriptionActive ? 1 : 0)
             : 0;
-      return {
+      enrichedMissions.push({
         ...mission,
         progress: Number(current),
         claimed: progressByMission.get(mission.id) !== undefined,
-      };
-    });
+      });
+    }
     return json({
       account,
       missions: enrichedMissions,
@@ -840,7 +851,8 @@ async function handleApi(request, env, origin) {
       progress = count?.total || 0;
     } else if (mission.condition_type === "subscription") {
       const setting = await env.DB.prepare("SELECT value FROM coin_settings WHERE key = 'subscription_channel'").first();
-      progress = await isTelegramSubscriptionActive(user.id, setting?.value || "", env) ? 1 : 0;
+      const channel = mission.subscription_url || setting?.value || "";
+      progress = await isTelegramSubscriptionActive(user.id, channel, env) ? 1 : 0;
     }
     if (progress < Number(mission.target)) return json({ error: "Mission conditions are not completed yet." }, 409, origin);
     const now = Math.floor(Date.now() / 1000);
@@ -929,15 +941,16 @@ async function handleApi(request, env, origin) {
     const previousMission = await env.DB.prepare("SELECT active FROM mining_missions WHERE id = ?").bind(id).first();
     const shouldNotifyUsers = body.active !== false && Number(previousMission?.active || 0) !== 1;
     await env.DB.prepare(
-      `INSERT INTO mining_missions (id, title_ru, title_en, title_uk, description_ru, description_en, description_uk, condition_type, target, reward_nano, active, sort_order, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO mining_missions (id, title_ru, title_en, title_uk, description_ru, description_en, description_uk, subscription_url, condition_type, target, reward_nano, active, sort_order, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET title_ru=excluded.title_ru, title_en=excluded.title_en, title_uk=excluded.title_uk,
          description_ru=excluded.description_ru, description_en=excluded.description_en, description_uk=excluded.description_uk,
+         subscription_url=excluded.subscription_url,
          condition_type=excluded.condition_type, target=excluded.target, reward_nano=excluded.reward_nano,
          active=excluded.active, sort_order=excluded.sort_order`,
     ).bind(id, boundedText(body.titleRu, 120), boundedText(body.titleEn, 120) || "", boundedText(body.titleUk, 120) || "",
       boundedText(body.descriptionRu, 300) || "", boundedText(body.descriptionEn, 300) || "", boundedText(body.descriptionUk, 300) || "",
-      conditionType, target, rewardNano, body.active === false ? 0 : 1, Number(body.sortOrder) || 0, now).run();
+      boundedText(body.subscriptionUrl, 500) || "", conditionType, target, rewardNano, body.active === false ? 0 : 1, Number(body.sortOrder) || 0, now).run();
     if (shouldNotifyUsers) {
       try {
         await enqueueMissionNotifications(env, {

@@ -73,6 +73,7 @@ CREATE TABLE IF NOT EXISTS mining_missions (
   description_ru TEXT NOT NULL DEFAULT '',
   description_en TEXT NOT NULL DEFAULT '',
   description_uk TEXT NOT NULL DEFAULT '',
+  subscription_url TEXT NOT NULL DEFAULT '',
   condition_type TEXT NOT NULL CHECK (condition_type IN ('taps', 'referrals', 'subscription')),
   target INTEGER NOT NULL DEFAULT 1,
   reward_nano TEXT NOT NULL DEFAULT '0',

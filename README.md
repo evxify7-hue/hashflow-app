@@ -41,6 +41,8 @@ npx wrangler d1 execute hashflow-db --remote --file=./migration-terms-hashflow-t
 npx wrangler deploy
 ```
 
+For an existing database created before per-mission subscription links, apply `migration-mission-subscription-url.sql` once before deploying.
+
 ## Admin access
 
 Keep the existing `ADMIN_SECRET` Cloudflare Worker secret. The owner enters that same secret to create admin accounts; owner and admin sessions receive different HMAC-signed role tokens derived from it. Admin accounts are stored in D1 with salted PBKDF2 password hashes.
