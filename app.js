@@ -498,7 +498,13 @@ function renderGifts() {
     const grid = document.querySelector("#gift-grid");
     grid.replaceChildren();
     if (!state.gifts.length) grid.innerHTML = `<article class="gift-card"><div class="gift-art">🎁</div><h3>${t("giftsSoon")}</h3></article>`;
-    state.gifts.forEach((gift) => grid.append(giftCard(gift)));
+    [...state.gifts]
+        .sort((left, right) => {
+            const leftPrice = BigInt(left.price_nano || "0");
+            const rightPrice = BigInt(right.price_nano || "0");
+            return leftPrice < rightPrice ? -1 : leftPrice > rightPrice ? 1 : 0;
+        })
+        .forEach((gift) => grid.append(giftCard(gift)));
     const list = document.querySelector("#gift-orders");
     list.replaceChildren();
     if (!state.orders.length) list.textContent = t("noExchanges");
