@@ -344,14 +344,6 @@ async function getOwnerAuth(request, env) {
 
 const TELEGRAM_NOTIFICATION_INTERVAL_SECONDS = 15 * 60;
 const TELEGRAM_NOTIFICATION_MESSAGES = {
-  ru: {
-    referral: "🎉 По вашей ссылке пришли {count} друзей. Новую карточку достижения можно отправить из раздела «Друзья».",
-    "referral-first": "🎉 По вашей ссылке пришёл первый друг. Поделитесь карточкой достижения из раздела «Друзья».",
-    mission: "🆕 Новая миссия в HashFlow_Tap: {title}. Открыть: {url}",
-    "gift-approved": "🎁 Заявка на подарок «{title}» одобрена.",
-    "gift-rejected": "Заявка на подарок «{title}» отклонена. HFC возвращены на баланс.",
-    "gift-fulfilled": "🎁 Подарок «{title}» отмечен как выданный.",
-  },
   en: {
     referral: "🎉 {count} friends joined through your link. Share your new achievement card from the Friends tab.",
     "referral-first": "🎉 Your first friend joined through your link. Share your achievement card from the Friends tab.",
@@ -399,7 +391,7 @@ function isNotificationQuietHours(timeZone, now) {
 
 function buildNotificationMessage(language, type, values = {}, env) {
   const template = TELEGRAM_NOTIFICATION_MESSAGES[language]?.[type]
-    || TELEGRAM_NOTIFICATION_MESSAGES.ru[type];
+    || TELEGRAM_NOTIFICATION_MESSAGES.en[type];
   return template.replace(/\{(\w+)\}/g, (_, key) => {
     if (key === "url") return notificationAppUrl(env);
     return String(values[key] ?? "");
@@ -427,18 +419,16 @@ async function enqueueMissionNotifications(env, mission, now) {
      SELECT 'mission-' || ? || '-' || ? || '-' || preferences.telegram_user_id,
             preferences.telegram_user_id,
             CASE preferences.language
-              WHEN 'en' THEN '🆕 New HashFlow_Tap mission: ' || ? || '. Open: ' || ?
               WHEN 'uk' THEN '🆕 Нова місія в HashFlow_Tap: ' || ? || '. Відкрити: ' || ?
-              ELSE '🆕 Новая миссия в HashFlow_Tap: ' || ? || '. Открыть: ' || ?
+              ELSE '🆕 New HashFlow_Tap mission: ' || ? || '. Open: ' || ?
             END,
             ?, 0, ?
        FROM user_notification_preferences AS preferences
       WHERE preferences.enabled = 1`,
   ).bind(
     mission.id, now,
-    mission.title_en || mission.title_ru, notificationAppUrl(env),
-    mission.title_uk || mission.title_ru, notificationAppUrl(env),
-    mission.title_ru, notificationAppUrl(env),
+    mission.title_uk || mission.title_en, notificationAppUrl(env),
+    mission.title_en || mission.title_uk, notificationAppUrl(env),
     now, now,
   ).run();
 }
@@ -529,13 +519,13 @@ async function deliverTelegramNotifications(env) {
 
 async function getLegalTerms(env) {
   const terms = await env.DB.prepare(
-    `SELECT version, terms_ru, terms_en, terms_uk
+    `SELECT version, terms_en, terms_uk
        FROM legal_terms WHERE id = 1`,
   ).first();
   if (!terms) throw new Error("User agreement is not configured.");
   return {
     version: terms.version,
-    terms: { ru: terms.terms_ru, en: terms.terms_en, uk: terms.terms_uk },
+    terms: { en: terms.terms_en, uk: terms.terms_uk },
   };
 }
 
@@ -747,7 +737,7 @@ async function handleApi(request, env, origin) {
     ).bind(user.id, now).run();
     const [account, missions, gifts, referralCount, settings, giftOrders] = await Promise.all([
       env.DB.prepare("SELECT balance_nano, taps_total, updated_at FROM mining_accounts WHERE telegram_user_id = ?").bind(user.id).first(),
-      env.DB.prepare("SELECT * FROM mining_missions WHERE active = 1 ORDER BY sort_order ASC, created_at DESC").all(),
+      env.DB.prepare("SELECT id, title_en, title_uk, description_en, description_uk, subscription_url, condition_type, target, reward_nano, active, sort_order, created_at FROM mining_missions WHERE active = 1 ORDER BY sort_order ASC, created_at DESC").all(),
       env.DB.prepare("SELECT * FROM telegram_gifts WHERE active = 1 ORDER BY sort_order ASC, created_at DESC").all(),
       env.DB.prepare("SELECT COUNT(*) AS total FROM referrals WHERE referrer_telegram_user_id = ?").bind(user.id).first(),
       env.DB.prepare("SELECT key, value FROM coin_settings").all(),
@@ -796,7 +786,7 @@ async function handleApi(request, env, origin) {
 
   if (path === "/api/news" && request.method === "GET") {
     const items = await env.DB.prepare(
-      "SELECT id, title_ru, text_ru, title_en, text_en, title_uk, text_uk, published_at FROM hashflow_news WHERE active = 1 ORDER BY published_at DESC, created_at DESC LIMIT 50",
+      "SELECT id, title_en, text_en, title_uk, text_uk, published_at FROM hashflow_news WHERE active = 1 ORDER BY published_at DESC, created_at DESC LIMIT 50",
     ).all();
     return json({ news: items.results }, 200, origin);
   }
@@ -893,16 +883,16 @@ async function handleApi(request, env, origin) {
 
   if (path === "/api/admin/news" && request.method === "GET") {
     if (!(await getAdminAuth(request, env))) return json({ error: "Unauthorized." }, 401, origin);
-    const news = await env.DB.prepare("SELECT * FROM hashflow_news ORDER BY published_at DESC, created_at DESC").all();
+    const news = await env.DB.prepare("SELECT id, title_en, text_en, title_uk, text_uk, active, published_at, created_at FROM hashflow_news ORDER BY published_at DESC, created_at DESC").all();
     return json({ news: news.results }, 200, origin);
   }
 
   if (path === "/api/admin/news" && request.method === "POST") {
     if (!(await getAdminAuth(request, env))) return json({ error: "Unauthorized." }, 401, origin);
     const body = await request.json();
-    const titleRu = boundedText(body?.titleRu, 160);
-    const textRu = boundedText(body?.textRu, 3000);
-    if (!titleRu || !textRu) return json({ error: "Provide a Russian title and text." }, 400, origin);
+    const titleEn = boundedText(body?.titleEn, 160);
+    const textEn = boundedText(body?.textEn, 3000);
+    if (!titleEn || !textEn) return json({ error: "Provide an English title and text." }, 400, origin);
     const now = Math.floor(Date.now() / 1000);
     const id = typeof body?.id === "string" && /^news-[A-Za-z0-9_-]{1,40}$/.test(body.id)
       ? body.id
@@ -913,7 +903,7 @@ async function handleApi(request, env, origin) {
        ON CONFLICT(id) DO UPDATE SET title_ru=excluded.title_ru, text_ru=excluded.text_ru,
          title_en=excluded.title_en, text_en=excluded.text_en, title_uk=excluded.title_uk,
          text_uk=excluded.text_uk, active=excluded.active, published_at=excluded.published_at`,
-    ).bind(id, titleRu, textRu, boundedText(body.titleEn, 160) || "", boundedText(body.textEn, 3000) || "",
+    ).bind(id, titleEn, textEn, titleEn, textEn,
       boundedText(body.titleUk, 160) || "", boundedText(body.textUk, 3000) || "",
       body.active === false ? 0 : 1, Number(body.publishedAt) || now, now).run();
     return json({ ok: true, id }, 200, origin);
@@ -921,7 +911,7 @@ async function handleApi(request, env, origin) {
 
   if (path === "/api/admin/missions" && request.method === "GET") {
     if (!(await getAdminAuth(request, env))) return json({ error: "Unauthorized." }, 401, origin);
-    const missions = await env.DB.prepare("SELECT * FROM mining_missions ORDER BY sort_order ASC, created_at DESC").all();
+    const missions = await env.DB.prepare("SELECT id, title_en, title_uk, description_en, description_uk, subscription_url, condition_type, target, reward_nano, active, sort_order, created_at FROM mining_missions ORDER BY sort_order ASC, created_at DESC").all();
     return json({ missions: missions.results }, 200, origin);
   }
 
@@ -934,7 +924,11 @@ async function handleApi(request, env, origin) {
     const target = Number(body?.target);
     const rewardNano = typeof body?.rewardNano === "string" && /^\d+$/.test(body.rewardNano) ? body.rewardNano : "0";
     const conditionType = ["taps", "referrals", "subscription"].includes(body?.conditionType) ? body.conditionType : null;
-    if (!conditionType || !Number.isInteger(target) || target < 1 || !boundedText(body?.titleRu, 120)) {
+    const titleEn = boundedText(body?.titleEn, 120);
+    const titleUk = boundedText(body?.titleUk, 120) || "";
+    const descriptionEn = boundedText(body?.descriptionEn, 300) || "";
+    const descriptionUk = boundedText(body?.descriptionUk, 300) || "";
+    if (!conditionType || !Number.isInteger(target) || target < 1 || !titleEn) {
       return json({ error: "Provide a title, condition and target." }, 400, origin);
     }
     const now = Math.floor(Date.now() / 1000);
@@ -948,16 +942,14 @@ async function handleApi(request, env, origin) {
          subscription_url=excluded.subscription_url,
          condition_type=excluded.condition_type, target=excluded.target, reward_nano=excluded.reward_nano,
          active=excluded.active, sort_order=excluded.sort_order`,
-    ).bind(id, boundedText(body.titleRu, 120), boundedText(body.titleEn, 120) || "", boundedText(body.titleUk, 120) || "",
-      boundedText(body.descriptionRu, 300) || "", boundedText(body.descriptionEn, 300) || "", boundedText(body.descriptionUk, 300) || "",
+    ).bind(id, titleEn, titleEn, titleUk, descriptionEn, descriptionEn, descriptionUk,
       boundedText(body.subscriptionUrl, 500) || "", conditionType, target, rewardNano, body.active === false ? 0 : 1, Number(body.sortOrder) || 0, now).run();
     if (shouldNotifyUsers) {
       try {
         await enqueueMissionNotifications(env, {
           id,
-          title_ru: boundedText(body.titleRu, 120),
-          title_en: boundedText(body.titleEn, 120) || "",
-          title_uk: boundedText(body.titleUk, 120) || "",
+          title_en: titleEn,
+          title_uk: titleUk,
         }, now);
       } catch (error) {
         console.warn("Could not queue new mission notifications.", error instanceof Error ? error.message : "Unknown error.");
@@ -1175,20 +1167,19 @@ async function handleApi(request, env, origin) {
     } catch {
       return json({ error: "Request body must be valid JSON." }, 400, origin);
     }
-    const ru = boundedText(body?.ru, 20000);
     const en = boundedText(body?.en, 20000);
     const uk = boundedText(body?.uk, 20000);
-    if (!ru || !en || !uk) {
-      return json({ error: "Provide agreement text in Russian, English, and Ukrainian (up to 20,000 characters each)." }, 400, origin);
+    if (!en || !uk) {
+      return json({ error: "Provide agreement text in English and Ukrainian (up to 20,000 characters each)." }, 400, origin);
     }
     const current = await getLegalTerms(env);
-    if (current.terms.ru !== ru || current.terms.en !== en || current.terms.uk !== uk) {
+    if (current.terms.en !== en || current.terms.uk !== uk) {
       const result = await env.DB.prepare(
         `UPDATE legal_terms
             SET terms_ru = ?, terms_en = ?, terms_uk = ?,
                 version = version + 1, updated_at = ?
           WHERE id = 1 AND version = ?`,
-      ).bind(ru, en, uk, Math.floor(Date.now() / 1000), current.version).run();
+      ).bind(en, en, uk, Math.floor(Date.now() / 1000), current.version).run();
       if (!result.meta?.changes) {
         return json({ error: "The agreement changed in another session. Reload it before saving." }, 409, origin);
       }
@@ -1351,8 +1342,7 @@ async function handleApi(request, env, origin) {
            JOIN users AS referred
              ON referred.telegram_user_id = referrals.referred_telegram_user_id
           WHERE referrals.referrer_telegram_user_id = ?
-          ORDER BY referrals.created_at DESC
-          LIMIT 20`,
+            ORDER BY referrals.created_at DESC`,
       ).bind(user.id).all(),
       env.DB.prepare(
         `SELECT COALESCE(SUM(CAST(amount_nano AS INTEGER)), 0) AS total_nano
@@ -1391,7 +1381,7 @@ async function handleApi(request, env, origin) {
     ).bind(user.id).first();
     return json({
       enabled: Number(preference?.enabled) === 1,
-      language: ["ru", "en", "uk"].includes(preference?.language) ? preference.language : "ru",
+      language: preference?.language === "uk" ? "uk" : "en",
       timezone: normalizeNotificationTimeZone(preference?.timezone),
     }, 200, origin);
   }
@@ -1402,7 +1392,7 @@ async function handleApi(request, env, origin) {
     let body;
     try { body = await request.json(); } catch { return json({ error: "Invalid JSON." }, 400, origin); }
     if (typeof body?.enabled !== "boolean") return json({ error: "Choose whether to enable notifications." }, 400, origin);
-    const language = ["ru", "en", "uk"].includes(body.language) ? body.language : "ru";
+    const language = body.language === "uk" ? "uk" : "en";
     const timezone = normalizeNotificationTimeZone(body.timezone);
     const now = Math.floor(Date.now() / 1000);
     await env.DB.prepare(
@@ -1509,14 +1499,14 @@ async function handleApi(request, env, origin) {
   if (request.method === "GET" && path === "/api/computers") {
     const [{ results: computers }, { results: overrides }, { results: archived }] = await Promise.all([
       env.DB.prepare(
-        `SELECT id, model, filter, description_ru, description_en, description_uk,
+        `SELECT id, model, filter, description_en, description_uk,
                 gpu, cpu, ram, storage, power, price_ton, daily_profit_ton, color
            FROM custom_computers
           WHERE active = 1
           ORDER BY created_at DESC`,
       ).all(),
       env.DB.prepare(
-        `SELECT id, model, filter, description_ru, description_en, description_uk,
+        `SELECT id, model, filter, description_en, description_uk,
                 gpu, cpu, ram, storage, power, price_ton, daily_profit_ton, color
            FROM computer_overrides`,
       ).all(),
@@ -1797,7 +1787,7 @@ async function handleApi(request, env, origin) {
           ORDER BY created_at DESC`,
       ).all(),
       env.DB.prepare(
-        `SELECT id, model, filter, description_ru, description_en, description_uk,
+        `SELECT id, model, filter, description_en, description_uk,
                 gpu, cpu, ram, storage, power, price_ton, daily_profit_ton, color
            FROM computer_overrides`,
       ).all(),
@@ -1850,9 +1840,8 @@ async function handleApi(request, env, origin) {
     const fields = {
       model: boundedText(body?.model, 80),
       filter: body?.filter === "budget" || body?.filter === "advanced" ? body.filter : null,
-      descriptionRu: boundedText(body?.descriptionRu, 300),
       descriptionEn: boundedText(body?.descriptionEn, 300),
-      descriptionUk: boundedText(body?.descriptionUk, 300),
+      descriptionUk: boundedText(body?.descriptionUk, 300) || "",
       gpu: boundedText(body?.gpu, 80),
       cpu: boundedText(body?.cpu, 80),
       ram: boundedText(body?.ram, 40),
@@ -1881,7 +1870,7 @@ async function handleApi(request, env, origin) {
            power = excluded.power, price_ton = excluded.price_ton,
            daily_profit_ton = excluded.daily_profit_ton, color = excluded.color`,
       ).bind(
-        id, fields.model, fields.filter, fields.descriptionRu, fields.descriptionEn,
+        id, fields.model, fields.filter, fields.descriptionEn, fields.descriptionEn,
         fields.descriptionUk, fields.gpu, fields.cpu, fields.ram, fields.storage,
         fields.power, String(body.priceTon).trim(), String(body.dailyProfitTon).trim(), fields.color,
       ).run();
@@ -1899,7 +1888,7 @@ async function handleApi(request, env, origin) {
                 power = ?, price_ton = ?, daily_profit_ton = ?, color = ?
           WHERE id = ? AND active = 1`,
       ).bind(
-        fields.model, fields.filter, fields.descriptionRu, fields.descriptionEn,
+        fields.model, fields.filter, fields.descriptionEn, fields.descriptionEn,
         fields.descriptionUk, fields.gpu, fields.cpu, fields.ram, fields.storage,
         fields.power, String(body.priceTon).trim(), String(body.dailyProfitTon).trim(), fields.color, id,
       ).run();
@@ -1917,7 +1906,7 @@ async function handleApi(request, env, origin) {
       newId,
       fields.model,
       fields.filter,
-      fields.descriptionRu,
+      fields.descriptionEn,
       fields.descriptionEn,
       fields.descriptionUk,
       fields.gpu,

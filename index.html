@@ -1,148 +1,135 @@
-<!doctype html>
+<!DOCTYPE html>
+
 <html lang="uk">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-    <meta name="theme-color" content="#090d12" />
-    <meta name="description" content="HashFlow_Tap — Telegram-игра с заданиями, внутренними HFC и подарками." />
-    <title>HashFlow_Tap — Майнінг</title>
-    <style>
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" name="viewport"/>
+<meta content="#090d12" name="theme-color"/>
+<meta content="HashFlow_Tap — гра в Telegram із завданнями, внутрішніми HFC та подарунками." name="description"/>
+<title>HashFlow_Tap — Майнінг</title>
+<link href="./icon.svg" rel="icon" type="image/svg+xml"/>
+<style>
       @media (max-width:680px){.topbar{position:sticky!important;left:50%!important;width:100vw!important;max-width:none!important;margin:0 0 0 -50vw!important;padding:0 16px!important}.app-shell{padding-left:16px!important;padding-right:16px!important}}
     </style>
-    <link rel="stylesheet" href="./styles-premium.css?v=196ecb3" />
-    <link rel="stylesheet" href="./styles-final-extra.css?v=legacy-consent2" />
-    <script src="https://telegram.org/js/telegram-web-app.js"></script>
-    <script src="./config.js" defer></script>
-    <script src="./app.js?v=legacy-consent3" defer></script>
-  </head>
-  <body>
-    <section class="consent-gate" id="consent-gate" hidden>
-      <form class="consent-card" id="consent-form">
-        <div class="consent-orb" aria-hidden="true"><span>H</span></div>
-        <p class="eyebrow" id="consent-eyebrow">НАЧНЁМ ПУТЬ В HASHFLOW_TAP</p>
-        <h1 id="consent-title">Ласкаво просимо!</h1>
-        <p class="page-subtitle" id="consent-intro">Натискайте, отримуйте внутрішні HFC та обмінюйте їх на доступні подарунки. Спочатку прийміть угоду користувача.</p>
-        <label class="consent-check"><input id="consent-terms" type="checkbox" required /><span id="consent-terms-text">Я приймаю <a href="./terms.html?lang=uk" target="_blank">Угоду користувача</a>.</span></label>
-        <div class="consent-language-row"><label><span class="sr-only" data-i18n="appLanguage">Мова застосунку</span><select class="language-select" id="consent-language" aria-label="Мова застосунку" data-i18n-aria="appLanguage"><option value="uk">Українська</option><option value="en">English</option></select></label></div>
-        <p class="admin-status" id="consent-status"></p>
-        <button class="primary-button wide-button" id="consent-submit" type="submit" disabled>Продолжить</button>
-      </form>
-    </section>
-
-    <div class="app-shell">
-      <header class="topbar">
-        <a class="brand" href="#" aria-label="HashFlow_Tap">
-          <span class="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 32 32" fill="none"><path d="M7 8v16M25 8v16M7 16h18M12 8v16M20 8v16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" /></svg>
-          </span>
-          <span>HashFlow<span class="brand-accent">_Tap</span></span>
-        </a>
-        <div class="topbar-actions"><select class="language-select" id="app-language" aria-label="Мова застосунку" data-i18n-aria="appLanguage"><option value="uk">UA</option><option value="en">EN</option></select><button class="balance-pill" data-view-link="gifts"><span class="status-dot"></span><strong id="top-balance">0.00</strong><small>HFC</small></button></div>
-      </header>
-
-      <main>
-        <section class="view active" id="mine-view">
-          <div class="mine-heading">
-            <div><p class="eyebrow">HASHFLOW_TAP MINI APP</p><h1><span id="welcome-prefix">Привіт</span>, <span id="welcome-name" data-i18n="miner">майнер</span></h1></div>
-
-          </div>
-
-          <section class="mine-stage" aria-labelledby="mine-stage-title">
-            <div class="orbital orbital-a"></div><div class="orbital orbital-b"></div>
-            <div class="mine-readout">
-              <span id="mine-stage-title" data-i18n="yourBalance">ВАШ БАЛАНС</span>
-              <strong><span id="balance">0.00</span> <small>HFC</small></strong>
-            </div>
-            <button class="mine-button" id="mine-button" type="button" aria-label="Намайнить HashFlow_Tap coin" data-i18n-aria="mineAria">
-              <span class="mine-button-core"><span class="mine-glyph">H</span><small>НАЖМИ</small></span>
-            </button>
-            <div class="mine-rate"><span data-i18n="perTap">ЗА НАЖАТИЕ</span><strong id="tap-reward">+0.1 HFC</strong></div>
-            <div class="tap-particles" id="tap-particles" aria-hidden="true"></div>
-          </section>
-
-          <div class="mine-tap-counter"><small data-i18n="taps">НАТИСКАНЬ</small><strong id="tap-count">0</strong></div>
-
-          <article class="balance-chart-card">
-            <div class="balance-chart-heading"><div><p class="card-label" data-i18n="balanceHistory">ДИНАМИКА БАЛАНСА</p><h2 id="chart-balance">0.00 HFC</h2></div><span class="chart-period" data-i18n="recentActivity">Последние действия</span></div>
-            <svg id="balance-chart" class="balance-chart" viewBox="0 0 600 150" role="img" aria-label="Динамика баланса HFC" data-i18n-aria="balanceChartAria" preserveAspectRatio="none">
-              <defs><linearGradient id="chartArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9bf2b5" stop-opacity=".34"/><stop offset="1" stop-color="#9bf2b5" stop-opacity="0"/></linearGradient></defs>
-              <path id="chart-grid" class="chart-grid" d="M0 30H600 M0 75H600 M0 120H600"/><path id="chart-area" class="chart-area" d=""/><path id="chart-line" class="chart-line" d=""/><circle id="chart-dot" class="chart-dot" cx="600" cy="120" r="5"/></svg>
-          </article>
-
-          <div class="stats-grid mine-stats">
-            <article class="stat-card"><span class="stat-icon green">↗</span><p class="stat-label" data-i18n="totalMined">Всего добыто</p><strong><span id="total-mined">0.00</span> <small>HFC</small></strong></article>
-            <article class="stat-card"><span class="stat-icon purple">◎</span><p class="stat-label" data-i18n="totalTaps">Всего нажатий</p><strong><span id="total-taps">0</span></strong></article>
-            <article class="stat-card"><span class="stat-icon blue">✓</span><p class="stat-label" data-i18n="activeMissions">Активных миссий</p><strong><span id="active-missions">0</span></strong></article>
-          </div>
-
-          <div class="section-heading"><div><p class="eyebrow" data-i18n="quickStart">БЫСТРЫЙ СТАРТ</p><h2 data-i18n="nextMissions">Следующие миссии</h2></div><button class="text-button" data-view-link="missions" data-i18n="allMissions">Все миссии →</button></div>
-          <div class="mission-preview" id="mission-preview"></div>
-          <div class="section-heading"><div><p class="eyebrow" data-i18n="communityTop">ТОП КОМЬЮНИТИ</p><h2 data-i18n="friendsRanking">Топ 10 по нажатиям</h2></div></div>
-          <div class="leaderboard-list home-leaderboard-list" id="home-referral-leaderboard"></div>
-        </section>
-
-        <section class="view" id="missions-view">
-          <div class="page-heading"><p class="eyebrow" data-i18n="tasks">ЗАДАНИЯ</p><h1 data-i18n="missions">Миссии</h1><p class="page-subtitle" data-i18n="missionsIntro">Выполняйте условия и забирайте награды в HashFlow_Tap coin.</p></div>
-          <div class="mission-list" id="mission-list"></div>
-        </section>
-
-        <section class="view" id="referrals-view">
-          <div class="page-heading"><p class="eyebrow" data-i18n="inviteFriend">ПРИГЛАСИТЬ ДРУГА</p><h1 data-i18n="referralProgram">Реферальная программа</h1><p class="page-subtitle" data-i18n="referralIntro">Друг получает доступ к приложению, а вы навсегда получаете награду за каждого реферала.</p></div>
-          <article class="referral-hero"><div class="referral-icon" aria-hidden="true">↗</div><p class="card-label" data-i18n="personalLink">ВАША ПЕРСОНАЛЬНАЯ ССЫЛКА</p><div class="referral-link-row"><code id="referral-link" data-i18n="openTelegram">Откройте приложение через Telegram</code><button class="setting-copy" id="copy-referral-link" type="button" data-i18n="copy">Копировать</button></div></article>
-          <div class="referral-stats"><article class="stat-card"><span class="stat-icon purple">◎</span><p class="stat-label" data-i18n="friendsInvited">Приглашено друзей</p><strong id="referral-count">0</strong></article><article class="stat-card"><span class="stat-icon cyan">✦</span><p class="stat-label" data-i18n="referralHfc">Реферальные HFC</p><strong><span id="referral-bonus">0</span> <small>HFC</small></strong></article></div>
-            <section class="referral-achievement" id="referral-achievement" aria-labelledby="referral-achievement-heading">
-              <div class="section-heading"><div><p class="eyebrow" data-i18n="achievementEyebrow">ВАШ ДОСТИЖЕНИЕ</p><h2 id="referral-achievement-heading" data-i18n="achievementHeading">Команда HashFlow_Tap</h2></div></div>
-              <article class="achievement-share-card" id="achievement-share-card"><span class="achievement-brand">HASHFLOW_TAP <span>COMMUNITY</span></span><span class="achievement-mark" aria-hidden="true">✦</span><strong class="achievement-count" id="achievement-count">0</strong><span class="achievement-metric" data-i18n="achievementMetric">ДРУЗЕЙ В КОМАНДЕ</span><p id="achievement-title" data-i18n="achievementLocked">Пригласи первого друга, чтобы открыть достижение</p><span class="achievement-footer" data-i18n="achievementFooter">Играй вместе в HashFlow_Tap</span></article>
-              <p class="page-subtitle" data-i18n="achievementPrivacy">Карточка не содержит баланс или Telegram ID.</p>
-              <div class="achievement-actions"><button class="secondary-button" id="download-achievement" type="button" disabled><span aria-hidden="true">↓</span> <span data-i18n="downloadAchievement">Скачать карточку</span></button><button class="primary-button" id="share-achievement" type="button" disabled><span aria-hidden="true">↗</span> <span data-i18n="shareAchievement">Поделиться в Telegram</span></button></div>
-              <p class="admin-status" id="achievement-status" role="status" aria-live="polite"></p>
-            </section>
-          <div class="section-heading"><div><p class="eyebrow" data-i18n="yourFriends">ВАШИ ДРУЗЬЯ</p><h2 data-i18n="inviteHistory">История приглашений</h2></div></div>
-          <div class="referral-list" id="referral-list"></div>
-          <div class="section-heading"><div><p class="eyebrow" data-i18n="communityTop">ТОП КОМЬЮНИТИ</p><h2 data-i18n="friendsRanking">Топ 10 по нажатиям</h2></div></div>
-          <div class="leaderboard-list" id="referral-leaderboard"></div>
-        </section>
-
-        <section class="view" id="gifts-view">
-          <div class="page-heading"><p class="eyebrow" data-i18n="shop">МАГАЗИН</p><h1 data-i18n="telegramGifts">Telegram-подарки</h1><p class="page-subtitle" data-i18n="giftsIntro">Обменивайте намайненный баланс на подарки. Заявки проверяются администратором.</p></div>
-          <div class="gift-grid" id="gift-grid"></div>
-          <div class="section-heading"><div><p class="eyebrow" data-i18n="history">ИСТОРИЯ</p><h2 data-i18n="myExchanges">Мои обмены</h2></div></div>
-          <div class="order-list" id="gift-orders"></div>
-        </section>
-
-        <section class="view" id="news-view">
-          <div class="page-heading"><p class="eyebrow" data-i18n="hashflowFeed">HASHFLOW_TAP ЛЕНТА</p><h1 data-i18n="news">Новости</h1><p class="page-subtitle" data-i18n="newsIntro">Обновления проекта, акции и важные объявления.</p></div>
-          <div class="news-feature"><span class="news-feature-kicker" data-i18n="whatsNew">НОВОЕ В HASHFLOW_TAP</span><h2 data-i18n="hashflowOpen">Новый HashFlow_Tap уже открыт</h2><p data-i18n="hashflowOpenIntro">Нажимайте кнопку, выполняйте миссии и обменивайте HFC на Telegram-подарки.</p></div>
-          <div class="news-list" id="news-list"></div>
-        </section>
-
-        <section class="view" id="profile-view">
-          <div class="profile-hero"><span class="profile-avatar" id="profile-avatar"><img id="profile-avatar-image" alt="" hidden /><span id="profile-avatar-fallback">H</span></span><div><p class="eyebrow" data-i18n="myAccount">МІЙ АККАУНТ</p><h1 id="profile-name" data-i18n="profileFallbackName">HashFlow_Tap пользователь</h1><span id="profile-id" data-i18n="telegramAccount">Telegram аккаунт</span><small id="profile-username" data-i18n="noUsername">@пользователь</small></div></div>
-          <article class="balance-card"><div><p class="card-label" data-i18n="miningBalance">МАЙНИНГ БАЛАНС</p><strong class="profile-balance"><span id="profile-balance">0.00</span> HFC</strong></div><span class="coin-icon">H</span></article>
-          <div class="settings-list">
-            <label class="setting-row"><span class="setting-icon">МОВ</span><span><strong data-i18n="appLanguage">Мова застосунку</strong><small data-i18n="languageOptions">Українська або English</small></span><select class="language-select" id="settings-language" aria-label="Мова застосунку" data-i18n-aria="appLanguage"><option value="uk">UA</option><option value="en">EN</option></select></label>
-            <article class="setting-row"><span class="setting-icon">ID</span><span><strong data-i18n="nameAndTelegramId">Имя и Telegram ID</strong><small id="profile-telegram-id" data-i18n="notAuthorized">Не авторизовано</small></span><button class="setting-copy" id="copy-profile-id" type="button" data-i18n="copy">Копировать</button></article>
-            <a class="setting-row" href="https://t.me/HashFlow_Tap_chanel" target="_blank" rel="noopener noreferrer"><span class="setting-icon">TG</span><span><strong data-i18n="telegramChannel">Наш Telegram-канал</strong><small data-i18n="channelIntro">Новости, обновления и анонсы</small></span><span class="setting-arrow">→</span></a>
-              <label class="setting-row notification-setting"><span class="setting-icon" aria-hidden="true">TG</span><span><strong data-i18n="telegramNotifications">Telegram-уведомления</strong><small data-i18n="notificationsDescription">Новые миссии, статусы подарков и достижения друзей.</small><small data-i18n="notificationsQuietHours">Тихие часы 22:00–08:00, не чаще раза в 15 минут.</small><small id="notifications-status" role="status" aria-live="polite"></small></span><input class="setting-toggle" id="notifications-enabled" type="checkbox" aria-label="Telegram-уведомления" data-i18n-aria="telegramNotifications" disabled /></label>
-            <button class="setting-row" id="withdraw-button"><span class="setting-icon">↗</span><span><strong data-i18n="withdrawFunds">Вывод средств</strong><small id="withdraw-note" data-i18n="withdrawalPrompt">Нажмите, чтобы создать заявку</small></span><span class="setting-arrow">→</span></button>
-            <a class="setting-row terms-setting" href="./terms.html"><span class="setting-icon">§</span><span><strong data-i18n="userAgreement">Пользовательское соглашение</strong><small data-i18n="serviceRules">Правила сервиса</small></span><span class="setting-arrow">→</span></a>
-          </div>
-        </section>
-      </main>
-
-      <nav class="bottom-nav" aria-label="Основная навигация" data-i18n-aria="mainNavigation">
-        <button class="nav-item active" data-view="mine"><span class="nav-icon" aria-hidden="true">⛏</span><span data-i18n="mining">Майнинг</span></button>
-        <button class="nav-item" data-view="missions"><span class="nav-icon" aria-hidden="true">✓</span><span data-i18n="missions">Миссии</span></button>
-        <button class="nav-item" data-view="news"><span class="nav-icon" aria-hidden="true">▤</span><span data-i18n="news">Новости</span></button>
-        <button class="nav-item" data-view="referrals"><span class="nav-icon" aria-hidden="true">◎</span><span data-i18n="friends">Друзья</span></button>
-        <button class="nav-item" data-view="gifts"><span class="nav-icon" aria-hidden="true">◇</span><span data-i18n="gifts">Подарки</span></button>
-        <button class="nav-item" data-view="profile"><span class="nav-icon" aria-hidden="true">⚙</span><span data-i18n="settings">Настройки</span></button>
-      </nav>
-    </div>
-
-    <div class="toast" id="toast" role="status"></div>
-    <div class="modal-backdrop" id="modal" aria-hidden="true">
-      <section class="modal-card" role="dialog"><button class="modal-close" id="modal-close" aria-label="Закрыть" data-i18n-aria="close">×</button><span class="modal-icon" id="modal-icon">H</span><h2 id="modal-title">Заявка</h2><p id="modal-text"></p><button class="primary-button wide-button" id="modal-confirm">Подтвердить</button></section>
-    </div>
-  </body>
+<link href="./styles-premium.css?v=196ecb3" rel="stylesheet"/>
+<link href="./styles-final-extra.css?v=legacy-consent2" rel="stylesheet"/>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script defer="" src="./config.js"></script>
+<script defer="" src="./app.js?v=referrals-fix-1"></script>
+</head>
+<body>
+<section class="consent-gate" hidden="" id="consent-gate">
+<form class="consent-card" id="consent-form">
+<div aria-hidden="true" class="consent-orb"><span>H</span></div>
+<p class="eyebrow" id="consent-eyebrow">РОЗПОЧНІМО ШЛЯХ У HASHFLOW_TAP</p>
+<h1 id="consent-title">Ласкаво просимо!</h1>
+<p class="page-subtitle" id="consent-intro">Натискайте, отримуйте внутрішні HFC та обмінюйте їх на доступні подарунки. Спочатку прийміть угоду користувача.</p>
+<label class="consent-check"><input id="consent-terms" required="" type="checkbox"/><span id="consent-terms-text">Я приймаю <a href="./terms.html?lang=uk" target="_blank">Угоду користувача</a>.</span></label>
+<div class="consent-language-row"><label><span class="sr-only" data-i18n="appLanguage">Мова застосунку</span><select aria-label="Мова застосунку" class="language-select" data-i18n-aria="appLanguage" id="consent-language"><option value="uk">Українська</option><option value="en">English</option></select></label></div>
+<p class="admin-status" id="consent-status"></p>
+<button class="primary-button wide-button" disabled="" id="consent-submit" type="submit">Продовжити</button>
+</form>
+</section>
+<div class="app-shell">
+<header class="topbar">
+<a aria-label="HashFlow_Tap" class="brand" href="#">
+<span aria-hidden="true" class="brand-mark">
+<svg fill="none" viewBox="0 0 32 32"><path d="M7 8v16M25 8v16M7 16h18M12 8v16M20 8v16" stroke="currentColor" stroke-linecap="round" stroke-width="2.4"></path></svg>
+</span>
+<span>HashFlow<span class="brand-accent">_Tap</span></span>
+</a>
+<div class="topbar-actions"><select aria-label="Мова застосунку" class="language-select" data-i18n-aria="appLanguage" id="app-language"><option value="uk">UA</option><option value="en">EN</option></select><button class="balance-pill" data-view-link="gifts"><span class="status-dot"></span><strong id="top-balance">0.00</strong><small>HFC</small></button></div>
+</header>
+<main>
+<section class="view active" id="mine-view">
+<div class="mine-heading">
+<div><p class="eyebrow">HASHFLOW_TAP MINI APP</p><h1><span id="welcome-prefix">Привіт</span>, <span data-i18n="miner" id="welcome-name">майнер</span></h1></div>
+</div>
+<section aria-labelledby="mine-stage-title" class="mine-stage">
+<div class="orbital orbital-a"></div><div class="orbital orbital-b"></div>
+<div class="mine-readout">
+<span data-i18n="yourBalance" id="mine-stage-title">ВАШ БАЛАНС</span>
+<strong><span id="balance">0.00</span> <small>HFC</small></strong>
+</div>
+<button aria-label="Отримувати ігрові HFC" class="mine-button" data-i18n-aria="mineAria" id="mine-button" type="button">
+<span class="mine-button-core"><span class="mine-glyph">H</span><small>НАТИСНИ</small></span>
+</button>
+<div class="mine-rate"><span data-i18n="perTap">ЗА НАТИСКАННЯ</span><strong id="tap-reward">+0.1 HFC</strong></div>
+<div aria-hidden="true" class="tap-particles" id="tap-particles"></div>
+</section>
+<div class="mine-tap-counter"><small data-i18n="taps">НАТИСКАНЬ</small><strong id="tap-count">0</strong></div>
+<article class="balance-chart-card">
+<div class="balance-chart-heading"><div><p class="card-label" data-i18n="balanceHistory">ДИНАМІКА БАЛАНСУ</p><h2 id="chart-balance">0.00 HFC</h2></div><span class="chart-period" data-i18n="recentActivity">Останні дії</span></div>
+<svg aria-label="Динаміка балансу HFC" class="balance-chart" data-i18n-aria="balanceChartAria" id="balance-chart" preserveAspectRatio="none" role="img" viewBox="0 0 600 150">
+<defs><linearGradient id="chartArea" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#9bf2b5" stop-opacity=".34"></stop><stop offset="1" stop-color="#9bf2b5" stop-opacity="0"></stop></linearGradient></defs>
+<path class="chart-grid" d="M0 30H600 M0 75H600 M0 120H600" id="chart-grid"></path><path class="chart-area" d="" id="chart-area"></path><path class="chart-line" d="" id="chart-line"></path><circle class="chart-dot" cx="600" cy="120" id="chart-dot" r="5"></circle></svg>
+</article>
+<div class="stats-grid mine-stats">
+<article class="stat-card"><span class="stat-icon green">↗</span><p class="stat-label" data-i18n="totalMined">Усього намайнено</p><strong><span id="total-mined">0.00</span> <small>HFC</small></strong></article>
+<article class="stat-card"><span class="stat-icon purple">◎</span><p class="stat-label" data-i18n="totalTaps">Усього натискань</p><strong><span id="total-taps">0</span></strong></article>
+<article class="stat-card"><span class="stat-icon blue">✓</span><p class="stat-label" data-i18n="activeMissions">Активних місій</p><strong><span id="active-missions">0</span></strong></article>
+</div>
+<div class="section-heading"><div><p class="eyebrow" data-i18n="quickStart">ШВИДКИЙ СТАРТ</p><h2 data-i18n="nextMissions">Наступні місії</h2></div><button class="text-button" data-i18n="allMissions" data-view-link="missions">Усі місії →</button></div>
+<div class="mission-preview" id="mission-preview"></div>
+<div class="section-heading"><div><p class="eyebrow" data-i18n="communityTop">СПІЛЬНОТА</p><h2 data-i18n="friendsRanking">Топ 10 за натисканнями</h2></div></div>
+<div class="leaderboard-list home-leaderboard-list" id="home-referral-leaderboard"></div>
+</section>
+<section class="view" id="missions-view">
+<div class="page-heading"><p class="eyebrow" data-i18n="tasks">ЗАВДАННЯ</p><h1 data-i18n="missions">Місії</h1><p class="page-subtitle" data-i18n="missionsIntro">Виконуйте умови й отримуйте винагороди в HashFlow_Tap.</p></div>
+<div class="mission-list" id="mission-list"></div>
+</section>
+<section class="view" id="referrals-view">
+<div class="page-heading"><p class="eyebrow" data-i18n="inviteFriend">ЗАПРОСИТИ ДРУГА</p><h1 data-i18n="referralProgram">Реферальна програма</h1><p class="page-subtitle" data-i18n="referralIntro">Друг отримує доступ до застосунку, а ви назавжди отримуєте винагороду за кожного реферала.</p></div>
+<article class="referral-hero"><div aria-hidden="true" class="referral-icon">↗</div><p class="card-label" data-i18n="personalLink">ВАШЕ ОСОБИСТЕ ПОСИЛАННЯ</p><div class="referral-link-row"><code data-i18n="openTelegram" id="referral-link">Відкрийте застосунок через Telegram</code><button class="setting-copy" data-i18n="copy" id="copy-referral-link" type="button">Копіювати</button></div></article>
+<div class="referral-stats"><article class="stat-card"><span class="stat-icon purple">◎</span><p class="stat-label" data-i18n="friendsInvited">Запрошено друзів</p><strong id="referral-count">0</strong></article><article class="stat-card"><span class="stat-icon cyan">✦</span><p class="stat-label" data-i18n="referralHfc">Реферальні HFC</p><strong><span id="referral-bonus">0</span> <small>HFC</small></strong></article></div>
+<section aria-labelledby="referral-achievement-heading" class="referral-achievement" id="referral-achievement">
+<div class="section-heading"><div><p class="eyebrow" data-i18n="achievementEyebrow">ВАШЕ ДОСЯГНЕННЯ</p><h2 data-i18n="achievementHeading" id="referral-achievement-heading">Команда HashFlow_Tap</h2></div></div>
+<article class="achievement-share-card" id="achievement-share-card"><span class="achievement-brand">HASHFLOW_TAP <span>COMMUNITY</span></span><span aria-hidden="true" class="achievement-mark">✦</span><strong class="achievement-count" id="achievement-count">0</strong><span class="achievement-metric" data-i18n="achievementMetric">ДРУЗІВ У КОМАНДІ</span><p data-i18n="achievementLocked" id="achievement-title">Запросіть першого друга, щоб відкрити досягнення</p><span class="achievement-footer" data-i18n="achievementFooter">Грайте разом у HashFlow_Tap</span></article>
+<p class="page-subtitle" data-i18n="achievementPrivacy">Картка не містить балансу чи Telegram ID.</p>
+<div class="achievement-actions"><button class="secondary-button" disabled="" id="download-achievement" type="button"><span aria-hidden="true">↓</span> <span data-i18n="downloadAchievement">Завантажити картку</span></button><button class="primary-button" disabled="" id="share-achievement" type="button"><span aria-hidden="true">↗</span> <span data-i18n="shareAchievement">Поділитися в Telegram</span></button></div>
+<p aria-live="polite" class="admin-status" id="achievement-status" role="status"></p>
+</section>
+<div class="section-heading"><div><p class="eyebrow" data-i18n="yourFriends">ВАШІ ДРУЗІ</p><h2 data-i18n="inviteHistory">Історія запрошень</h2></div></div>
+<div class="referral-list" id="referral-list"></div>
+<div class="section-heading"><div><p class="eyebrow" data-i18n="communityTop">СПІЛЬНОТА</p><h2 data-i18n="friendsRanking">Топ 10 за натисканнями</h2></div></div>
+<div class="leaderboard-list" id="referral-leaderboard"></div>
+</section>
+<section class="view" id="gifts-view">
+<div class="page-heading"><p class="eyebrow" data-i18n="shop">КРАМНИЦЯ</p><h1 data-i18n="telegramGifts">Подарунки Telegram</h1><p class="page-subtitle" data-i18n="giftsIntro">Обмінюйте намайнений баланс на подарунки. Заявки перевіряє адміністратор.</p></div>
+<div class="gift-grid" id="gift-grid"></div>
+<div class="section-heading"><div><p class="eyebrow" data-i18n="history">ІСТОРІЯ</p><h2 data-i18n="myExchanges">Мої обміни</h2></div></div>
+<div class="order-list" id="gift-orders"></div>
+</section>
+<section class="view" id="news-view">
+<div class="page-heading"><p class="eyebrow" data-i18n="hashflowFeed">СТРІЧКА HASHFLOW_TAP</p><h1 data-i18n="news">Новини</h1><p class="page-subtitle" data-i18n="newsIntro">Оновлення проєкту, акції та важливі оголошення.</p></div>
+<div class="news-feature"><span class="news-feature-kicker" data-i18n="whatsNew">НОВЕ У HASHFLOW_TAP</span><h2 data-i18n="hashflowOpen">Новий HashFlow_Tap уже відкрито</h2><p data-i18n="hashflowOpenIntro">Натискайте кнопку, виконуйте місії та обмінюйте HFC на подарунки Telegram.</p></div>
+<div class="news-list" id="news-list"></div>
+</section>
+<section class="view" id="profile-view">
+<div class="profile-hero"><span class="profile-avatar" id="profile-avatar"><img alt="" hidden="" id="profile-avatar-image"/><span id="profile-avatar-fallback">H</span></span><div><p class="eyebrow" data-i18n="myAccount">МІЙ АККАУНТ</p><h1 data-i18n="profileFallbackName" id="profile-name">Користувач HashFlow_Tap</h1><span data-i18n="telegramAccount" id="profile-id">Акаунт Telegram</span><small data-i18n="noUsername" id="profile-username">@користувач</small></div></div>
+<article class="balance-card"><div><p class="card-label" data-i18n="miningBalance">БАЛАНС МАЙНІНГУ</p><strong class="profile-balance"><span id="profile-balance">0.00</span> HFC</strong></div><span class="coin-icon">H</span></article>
+<div class="settings-list">
+<label class="setting-row"><span class="setting-icon">МОВА</span><span><strong data-i18n="appLanguage">Мова застосунку</strong><small data-i18n="languageOptions">Українська або English</small></span><select aria-label="Мова застосунку" class="language-select" data-i18n-aria="appLanguage" id="settings-language"><option value="uk">UA</option><option value="en">EN</option></select></label>
+<article class="setting-row"><span class="setting-icon">ID</span><span><strong data-i18n="nameAndTelegramId">Ім’я та Telegram ID</strong><small data-i18n="notAuthorized" id="profile-telegram-id">Не авторизовано</small></span><button class="setting-copy" data-i18n="copy" id="copy-profile-id" type="button">Копіювати</button></article>
+<a class="setting-row" href="https://t.me/HashFlow_Tap_chanel" rel="noopener noreferrer" target="_blank"><span class="setting-icon">TG</span><span><strong data-i18n="telegramChannel">Наш Telegram-канал</strong><small data-i18n="channelIntro">Новини, оновлення й анонси</small></span><span class="setting-arrow">→</span></a>
+<label class="setting-row notification-setting"><span aria-hidden="true" class="setting-icon">TG</span><span><strong data-i18n="telegramNotifications">Сповіщення Telegram</strong><small data-i18n="notificationsDescription">Нові місії, статуси подарунків і реферальні досягнення.</small><small data-i18n="notificationsQuietHours">Тихі години 22:00–08:00, не частіше одного повідомлення за 15 хвилин.</small><small aria-live="polite" id="notifications-status" role="status"></small></span><input aria-label="Telegram-уведомления" class="setting-toggle" data-i18n-aria="telegramNotifications" disabled="" id="notifications-enabled" type="checkbox"/></label>
+<button class="setting-row" id="withdraw-button"><span class="setting-icon">↗</span><span><strong data-i18n="withdrawFunds">Виведення коштів</strong><small data-i18n="withdrawalPrompt" id="withdraw-note">Натисніть, щоб створити заявку</small></span><span class="setting-arrow">→</span></button>
+<a class="setting-row terms-setting" href="./terms.html"><span class="setting-icon">§</span><span><strong data-i18n="userAgreement">Угода користувача</strong><small data-i18n="serviceRules">Правила сервісу</small></span><span class="setting-arrow">→</span></a>
+</div>
+</section>
+</main>
+<nav aria-label="Основна навігація" class="bottom-nav" data-i18n-aria="mainNavigation">
+<button class="nav-item active" data-view="mine"><span aria-hidden="true" class="nav-icon">⛏</span><span data-i18n="mining">Майнінг</span></button>
+<button class="nav-item" data-view="missions"><span aria-hidden="true" class="nav-icon">✓</span><span data-i18n="missions">Місії</span></button>
+<button class="nav-item" data-view="news"><span aria-hidden="true" class="nav-icon">▤</span><span data-i18n="news">Новини</span></button>
+<button class="nav-item" data-view="referrals"><span aria-hidden="true" class="nav-icon">◎</span><span data-i18n="friends">Друзі</span></button>
+<button class="nav-item" data-view="gifts"><span aria-hidden="true" class="nav-icon">◇</span><span data-i18n="gifts">Подарунки</span></button>
+<button class="nav-item" data-view="profile"><span aria-hidden="true" class="nav-icon">⚙</span><span data-i18n="settings">Налаштування</span></button>
+</nav>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<div aria-hidden="true" class="modal-backdrop" id="modal">
+<section class="modal-card" role="dialog"><button aria-label="Закрити" class="modal-close" data-i18n-aria="close" id="modal-close">×</button><span class="modal-icon" id="modal-icon">H</span><h2 id="modal-title">Заявка</h2><p id="modal-text"></p><button class="primary-button wide-button" id="modal-confirm">Підтвердити</button></section>
+</div>
+</body>
 </html>

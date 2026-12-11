@@ -1,41 +1,554 @@
-<!doctype html>
-<html lang="ru">
-      <head><meta charset="UTF-8" /><style>@media (max-width:680px){.topbar{position:sticky!important;left:50%!important;width:100vw!important;max-width:none!important;margin:0 0 0 -50vw!important;padding:0 16px!important}.app-shell{padding-left:16px!important;padding-right:16px!important}}</style><meta name="viewport" content="width=device-width,initial-scale=1" /><title>HashFlow_Tap — администрирование</title><link rel="stylesheet" href="./styles-premium.css?v=196ecb3" />
-    <link rel="stylesheet" href="./styles-final-extra.css?v=196ecb3" /><script src="./config.js" defer></script><script src="./admin.js?v=196ec9f" defer></script></head>
-  <body>
-    <main class="app-shell admin-shell">
-      <header class="topbar"><a class="brand" href="./index.html"><span class="brand-mark">H</span><span>HashFlow<span class="brand-accent">_Tap</span></span></a><span class="preview-chip">АДМИНИСТРАТОР</span></header>
-      <section class="view active">
-        <div class="page-heading"><p class="eyebrow">УПРАВЛЕНИЕ СЕРВИСОМ</p><h1>Панель HashFlow_Tap</h1><p class="page-subtitle">Тап‑майнинг, миссии, подарки, дедлайн монеты и заявки.</p></div>
-        <div class="admin-auth-modes" role="group" aria-label="Способ входа"><button class="admin-auth-mode active" type="button" data-admin-auth-mode="owner" aria-pressed="true">Секрет владельца</button><button class="admin-auth-mode" type="button" data-admin-auth-mode="admin" aria-pressed="false">Логин администратора</button></div>
-        <form class="admin-auth admin-login-card" id="admin-auth"><div class="admin-login-mark">H</div><label class="form-field" id="owner-secret-field"><span>Секрет владельца</span><input id="owner-secret" type="password" autocomplete="current-password" required /></label><div class="admin-auth-credentials" id="admin-credentials-fields" hidden><label class="form-field"><span>Логин</span><input id="admin-login" autocomplete="username" /></label><label class="form-field"><span>Пароль</span><input id="admin-password" type="password" autocomplete="current-password" /></label></div><button class="primary-button" type="submit">Войти в админку</button></form>
-        <p class="admin-status" id="admin-status"></p>
-        <div id="admin-workspace" hidden>
-          <nav class="admin-nav"><button class="admin-nav-item active" data-admin-tab="overview">Обзор</button><button class="admin-nav-item" data-admin-tab="missions">Миссии</button><button class="admin-nav-item" data-admin-tab="gifts">Подарки</button><button class="admin-nav-item" data-admin-tab="news">Новости</button><button class="admin-nav-item" data-admin-tab="referrals">Рефералы</button><button class="admin-nav-item" data-admin-tab="orders">Заявки подарков</button><button class="admin-nav-item" data-admin-tab="withdrawals">Выводы</button><button class="admin-nav-item" data-admin-tab="terms">Соглашение</button><button class="admin-nav-item" data-admin-tab="settings">Настройки монеты</button><button class="admin-nav-item" data-admin-tab="users">Пользователи</button><button class="admin-nav-item" id="admin-accounts-tab" data-admin-tab="admins" hidden>Администраторы</button></nav>
-
-          <section class="admin-page" data-admin-page="overview"><div class="admin-stats-grid"><article class="admin-stat-card"><span>Пользователей</span><strong id="stat-users">—</strong></article><article class="admin-stat-card"><span>Активность за 30 дней</span><strong id="stat-active">—</strong></article><article class="admin-stat-card"><span>Новые заявки подарков</span><strong id="stat-gift-orders">—</strong></article><article class="admin-stat-card"><span>Заявки вывода</span><strong id="stat-withdrawals">—</strong></article></div><button class="secondary-button" id="stats-refresh" type="button">Обновить</button></section>
-
-          <section class="admin-page" data-admin-page="missions" hidden><div class="section-heading"><h2>Управление миссиями</h2></div><form class="admin-form" id="mission-form"><input name="id" type="hidden" /><label class="form-field"><span>Название (RU)</span><input name="titleRu" maxlength="120" required /></label><label class="form-field"><span>Название (EN)</span><input name="titleEn" maxlength="120" /></label><label class="form-field"><span>Название (UK)</span><input name="titleUk" maxlength="120" /></label><label class="form-field"><span>Описание (RU)</span><textarea name="descriptionRu" rows="3" maxlength="300"></textarea></label><label class="form-field"><span>Условие</span><select name="conditionType"><option value="taps">Количество нажатий</option><option value="referrals">Приглашённые друзья</option><option value="subscription">Подписка на канал</option></select></label><label class="form-field"><span>Ссылка на канал для подписочной миссии</span><input name="subscriptionUrl" maxlength="500" placeholder="https://t.me/hashflow_channel" /></label><label class="form-field"><span>Целевое значение</span><input name="target" type="number" min="1" value="10" required /></label><label class="form-field"><span>Награда (HFC)</span><input name="rewardHfc" type="number" min="0" step="0.00000001" value="1" required /></label><label class="form-field"><span>Порядок</span><input name="sortOrder" type="number" value="0" /></label><label class="form-field"><span>Активна</span><select name="active"><option value="true">Да</option><option value="false">Нет</option></select></label><button class="primary-button" type="submit">Сохранить миссию</button></form><div class="admin-mission-list" id="mission-list"></div></section>
-
-          <section class="admin-page" data-admin-page="gifts" hidden><div class="section-heading"><h2>Telegram-подарки</h2></div><form class="admin-form" id="gift-form"><input name="id" type="hidden" /><label class="form-field"><span>Название подарка</span><input name="title" maxlength="120" required /></label><label class="form-field"><span>Эмодзи</span><input name="emoji" maxlength="12" value="🎁" /></label><label class="form-field"><span>Цена (HFC)</span><input name="priceHfc" type="number" min="0.00000001" step="0.00000001" required /></label><label class="form-field"><span>Изображение / URL</span><input name="imageUrl" maxlength="500" /></label><label class="form-field"><span>Порядок</span><input name="sortOrder" type="number" value="0" /></label><label class="form-field"><span>Активен</span><select name="active"><option value="true">Да</option><option value="false">Нет</option></select></label><button class="primary-button" type="submit">Сохранить подарок</button></form><div class="admin-gift-list" id="gift-list"></div></section>
-
-          <section class="admin-page" data-admin-page="news" hidden><div class="section-heading"><h2>Новости приложения</h2></div><form class="admin-form" id="news-form"><input name="id" type="hidden" /><label class="form-field"><span>Заголовок (RU)</span><input name="titleRu" maxlength="160" required /></label><label class="form-field"><span>Текст (RU)</span><textarea name="textRu" rows="5" maxlength="3000" required></textarea></label><label class="form-field"><span>Заголовок (EN)</span><input name="titleEn" maxlength="160" /></label><label class="form-field"><span>Текст (EN)</span><textarea name="textEn" rows="4" maxlength="3000"></textarea></label><label class="form-field"><span>Активна</span><select name="active"><option value="true">Да</option><option value="false">Нет</option></select></label><button class="primary-button" type="submit">Опубликовать новость</button></form><div class="admin-news-list" id="news-admin-list"></div></section>
-
-          <section class="admin-page" data-admin-page="referrals" hidden><div class="section-heading"><h2>Реферальная система</h2></div><div class="admin-stats-grid"><article class="admin-stat-card"><span>Всего связей</span><strong id="admin-referral-count">—</strong></article><article class="admin-stat-card"><span>Начислено HFC</span><strong id="admin-referral-paid">—</strong></article><article class="admin-stat-card"><span>Награда за друга</span><strong id="admin-referral-reward">—</strong></article></div><form class="admin-form" id="referral-settings-form"><label class="form-field"><span>Награда за одного друга (HFC)</span><input name="rewardHfc" type="number" min="0.00000001" step="0.00000001" value="1" required /></label><button class="primary-button" type="submit">Сохранить награду</button></form><div class="admin-referral-list" id="admin-referral-list"></div></section>
-
-          <section class="admin-page" data-admin-page="orders" hidden><div class="section-heading"><h2>Заявки на обмен подарков</h2></div><div class="admin-withdrawal-list" id="gift-order-list"></div></section>
-
-          <section class="admin-page" data-admin-page="withdrawals" hidden><div class="section-heading"><h2>Заявки на вывод средств</h2></div><p class="admin-section-note">Одобрение, ручная выплата или отклонение заявки.</p><div class="admin-withdrawal-list" id="withdrawal-list"></div></section>
-
-          <section class="admin-page" data-admin-page="settings" hidden><div class="section-heading"><h2>Настройки монеты</h2></div><form class="admin-form" id="settings-form"><label class="form-field"><span>Награда за одно нажатие (HFC)</span><input name="tapRewardHfc" type="number" min="0.00000001" step="0.00000001" value="0.1" required /></label><label class="form-field"><span>Кнопка вывода</span><select name="withdrawalEnabled"><option value="true">Включена</option><option value="false">Выключена</option></select></label><label class="form-field"><span>Начало вывода средств</span><input name="withdrawalStartsAt" type="datetime-local" /></label><label class="form-field"><span>Дедлайн заявок на вывод</span><input name="deadline" type="datetime-local" /></label><label class="form-field"><span>Канал для подписочных миссий</span><input name="subscriptionChannel" maxlength="100" placeholder="@hashflow_channel" /></label><button class="primary-button" type="submit">Сохранить настройки</button></form></section>
-
-          <section class="admin-page" data-admin-page="terms" hidden><div class="section-heading"><h2>Пользовательское соглашение</h2></div><form class="admin-form admin-terms-form" id="admin-terms-form"><label class="form-field"><span>Соглашение RU</span><textarea name="ru" rows="12" maxlength="20000" required></textarea></label><label class="form-field"><span>Agreement EN</span><textarea name="en" rows="12" maxlength="20000" required></textarea></label><label class="form-field"><span>Угода UA</span><textarea name="uk" rows="12" maxlength="20000" required></textarea></label><button class="primary-button" type="submit">Сохранить соглашение</button></form></section>
-
-          <section class="admin-page" data-admin-page="users" hidden><div class="section-heading"><h2>Пользователи</h2><button class="secondary-button" id="admin-user-back" type="button" hidden>К списку</button></div><div class="admin-user-list" id="user-list"></div><article class="admin-user-profile" id="admin-user-profile" hidden></article><button class="secondary-button" id="users-more" type="button" hidden>Ещё</button></section>
-
-          <section class="admin-page" data-admin-page="admins" hidden><div class="admin-owner-tools" id="admin-owner-tools"><div class="section-heading"><h2>Учётные записи администраторов</h2></div><form class="admin-form" id="admin-account-form"><label class="form-field"><span>Логин администратора</span><input name="login" autocomplete="off" minlength="3" maxlength="48" required /></label><label class="form-field"><span>Пароль администратора (не менее 12 символов)</span><input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required /></label><button class="primary-button" type="submit">Создать учётную запись</button></form><p class="admin-status" id="admin-account-status" role="status" aria-live="polite"></p></div></section>
-        </div>
-      </section>
-    </main>
-  </body>
+<!DOCTYPE html>
+<html lang="en">
+ <head>
+  <meta charset="utf-8"/>
+  <style>
+   @media (max-width:680px){.topbar{position:sticky!important;left:50%!important;width:100vw!important;max-width:none!important;margin:0 0 0 -50vw!important;padding:0 16px!important}.app-shell{padding-left:16px!important;padding-right:16px!important}}
+  </style>
+  <meta content="width=device-width,initial-scale=1" name="viewport"/>
+  <title>
+   HashFlow_Tap — Administration
+  </title>
+  <link href="./icon.svg" rel="icon" type="image/svg+xml"/>
+  <link href="./styles-premium.css?v=196ecb3" rel="stylesheet"/>
+  <link href="./styles-final-extra.css?v=196ecb3" rel="stylesheet"/>
+  <script defer="" src="./config.js">
+  </script>
+    <script defer="" src="./admin.js?v=remove-russian-1">
+  </script>
+ </head>
+ <body>
+  <main class="app-shell admin-shell">
+   <header class="topbar">
+    <a class="brand" href="./index.html">
+     <span class="brand-mark">
+      H
+     </span>
+     <span>
+      HashFlow
+      <span class="brand-accent">
+       _Tap
+      </span>
+     </span>
+    </a>
+    <span class="preview-chip">
+     ADMINISTRATOR
+    </span>
+   </header>
+   <section class="view active">
+    <div class="page-heading">
+     <p class="eyebrow">
+      SERVICE MANAGEMENT
+     </p>
+     <h1>
+      HashFlow_Tap Admin
+     </h1>
+     <p class="page-subtitle">
+      Tap mining, missions, gifts, coin deadlines and requests.
+     </p>
+    </div>
+    <div aria-label="Sign-in method" class="admin-auth-modes" role="group">
+     <button aria-pressed="true" class="admin-auth-mode active" data-admin-auth-mode="owner" type="button">
+      Owner secret
+     </button>
+     <button aria-pressed="false" class="admin-auth-mode" data-admin-auth-mode="admin" type="button">
+      Administrator login
+     </button>
+    </div>
+    <form class="admin-auth admin-login-card" id="admin-auth">
+     <div class="admin-login-mark">
+      H
+     </div>
+     <label class="form-field" id="owner-secret-field">
+      <span>
+       Owner secret
+      </span>
+      <input autocomplete="current-password" id="owner-secret" required="" type="password"/>
+     </label>
+     <div class="admin-auth-credentials" hidden="" id="admin-credentials-fields">
+      <label class="form-field">
+       <span>
+        Login
+       </span>
+       <input autocomplete="username" id="admin-login"/>
+      </label>
+      <label class="form-field">
+       <span>
+        Password
+       </span>
+       <input autocomplete="current-password" id="admin-password" type="password"/>
+      </label>
+     </div>
+     <button class="primary-button" type="submit">
+      Sign in
+     </button>
+    </form>
+    <p class="admin-status" id="admin-status">
+    </p>
+    <div hidden="" id="admin-workspace">
+     <nav class="admin-nav">
+      <button class="admin-nav-item active" data-admin-tab="overview">
+       Overview
+      </button>
+      <button class="admin-nav-item" data-admin-tab="missions">
+       Missions
+      </button>
+      <button class="admin-nav-item" data-admin-tab="gifts">
+       Gifts
+      </button>
+      <button class="admin-nav-item" data-admin-tab="news">
+       News
+      </button>
+      <button class="admin-nav-item" data-admin-tab="referrals">
+       Referrals
+      </button>
+      <button class="admin-nav-item" data-admin-tab="orders">
+       Gift requests
+      </button>
+      <button class="admin-nav-item" data-admin-tab="withdrawals">
+       Withdrawals
+      </button>
+      <button class="admin-nav-item" data-admin-tab="terms">
+       Agreement
+      </button>
+      <button class="admin-nav-item" data-admin-tab="settings">
+       Coin settings
+      </button>
+      <button class="admin-nav-item" data-admin-tab="users">
+       Users
+      </button>
+      <button class="admin-nav-item" data-admin-tab="admins" hidden="" id="admin-accounts-tab">
+       Administrators
+      </button>
+     </nav>
+     <section class="admin-page" data-admin-page="overview">
+      <div class="admin-stats-grid">
+       <article class="admin-stat-card">
+        <span>
+         Users
+        </span>
+        <strong id="stat-users">
+         —
+        </strong>
+       </article>
+       <article class="admin-stat-card">
+        <span>
+         Activity in the last 30 days
+        </span>
+        <strong id="stat-active">
+         —
+        </strong>
+       </article>
+       <article class="admin-stat-card">
+        <span>
+         New gift requests
+        </span>
+        <strong id="stat-gift-orders">
+         —
+        </strong>
+       </article>
+       <article class="admin-stat-card">
+        <span>
+         Withdrawal requests
+        </span>
+        <strong id="stat-withdrawals">
+         —
+        </strong>
+       </article>
+      </div>
+      <button class="secondary-button" id="stats-refresh" type="button">
+       Refresh
+      </button>
+     </section>
+     <section class="admin-page" data-admin-page="missions" hidden="">
+      <div class="section-heading">
+       <h2>
+        Manage missions
+       </h2>
+      </div>
+      <form class="admin-form" id="mission-form">
+       <input name="id" type="hidden"/>
+       <label class="form-field">
+        <span>
+         Title (EN)
+        </span>
+        <input maxlength="120" name="titleEn" required=""/>
+       </label>
+       <label class="form-field">
+        <span>
+         Title (UK)
+        </span>
+        <input maxlength="120" name="titleUk"/>
+       </label>
+       <label class="form-field">
+        <span>
+         Description (EN)
+        </span>
+        <textarea maxlength="300" name="descriptionEn" rows="3"></textarea>
+       </label>
+       <label class="form-field">
+        <span>
+         Description (UK)
+        </span>
+        <textarea maxlength="300" name="descriptionUk" rows="3"></textarea>
+       </label>
+       <label class="form-field">
+        <span>
+         Condition
+        </span>
+        <select name="conditionType">
+         <option value="taps">
+          Tap count
+         </option>
+         <option value="referrals">
+          Invited friends
+         </option>
+         <option value="subscription">
+          Channel subscription
+         </option>
+        </select>
+       </label>
+       <label class="form-field">
+        <span>
+         Channel URL for subscription mission
+        </span>
+        <input maxlength="500" name="subscriptionUrl" placeholder="https://t.me/hashflow_channel"/>
+       </label>
+       <label class="form-field">
+        <span>
+         Target value
+        </span>
+        <input min="1" name="target" required="" type="number" value="10"/>
+       </label>
+       <label class="form-field">
+        <span>
+         Reward (HFC)
+        </span>
+        <input min="0" name="rewardHfc" required="" step="0.00000001" type="number" value="1"/>
+       </label>
+       <label class="form-field">
+        <span>
+         Sort order
+        </span>
+        <input name="sortOrder" type="number" value="0"/>
+       </label>
+       <label class="form-field">
+        <span>
+         Active
+        </span>
+        <select name="active">
+         <option value="true">
+          Yes
+         </option>
+         <option value="false">
+          No
+         </option>
+        </select>
+       </label>
+       <button class="primary-button" type="submit">
+        Save mission
+       </button>
+      </form>
+      <div class="admin-mission-list" id="mission-list">
+      </div>
+     </section>
+     <section class="admin-page" data-admin-page="gifts" hidden="">
+      <div class="section-heading">
+       <h2>
+        Telegram gifts
+       </h2>
+      </div>
+      <form class="admin-form" id="gift-form">
+       <input name="id" type="hidden"/>
+       <label class="form-field">
+        <span>
+         Gift name
+        </span>
+        <input maxlength="120" name="title" required=""/>
+       </label>
+       <label class="form-field">
+        <span>
+         Emoji
+        </span>
+        <input maxlength="12" name="emoji" value="🎁"/>
+       </label>
+       <label class="form-field">
+        <span>
+         Price (HFC)
+        </span>
+        <input min="0.00000001" name="priceHfc" required="" step="0.00000001" type="number"/>
+       </label>
+       <label class="form-field">
+        <span>
+         Image / URL
+        </span>
+        <input maxlength="500" name="imageUrl"/>
+       </label>
+       <label class="form-field">
+        <span>
+         Sort order
+        </span>
+        <input name="sortOrder" type="number" value="0"/>
+       </label>
+       <label class="form-field">
+        <span>
+         Active
+        </span>
+        <select name="active">
+         <option value="true">
+          Yes
+         </option>
+         <option value="false">
+          No
+         </option>
+        </select>
+       </label>
+       <button class="primary-button" type="submit">
+        Save gift
+       </button>
+      </form>
+      <div class="admin-gift-list" id="gift-list">
+      </div>
+     </section>
+     <section class="admin-page" data-admin-page="news" hidden="">
+      <div class="section-heading">
+       <h2>
+        App news
+       </h2>
+      </div>
+      <form class="admin-form" id="news-form">
+       <input name="id" type="hidden"/>
+       <label class="form-field">
+        <span>
+         Title (EN)
+        </span>
+        <input maxlength="160" name="titleEn" required=""/>
+       </label>
+       <label class="form-field">
+        <span>
+         Text (EN)
+        </span>
+        <textarea maxlength="3000" name="textEn" required="" rows="5"></textarea>
+       </label>
+       <label class="form-field">
+        <span>
+         Title (UK)
+        </span>
+        <input maxlength="160" name="titleUk"/>
+       </label>
+       <label class="form-field">
+        <span>
+         Text (UK)
+        </span>
+        <textarea maxlength="3000" name="textUk" rows="4"></textarea>
+       </label>
+       <label class="form-field">
+        <span>
+         Active
+        </span>
+        <select name="active">
+         <option value="true">
+          Yes
+         </option>
+         <option value="false">
+          No
+         </option>
+        </select>
+       </label>
+       <button class="primary-button" type="submit">
+        Publish news
+       </button>
+      </form>
+      <div class="admin-news-list" id="news-admin-list">
+      </div>
+     </section>
+     <section class="admin-page" data-admin-page="referrals" hidden="">
+      <div class="section-heading">
+       <h2>
+        Referral system
+       </h2>
+      </div>
+      <div class="admin-stats-grid">
+       <article class="admin-stat-card">
+        <span>
+         Total referrals
+        </span>
+        <strong id="admin-referral-count">
+         —
+        </strong>
+       </article>
+       <article class="admin-stat-card">
+        <span>
+         HFC awarded
+        </span>
+        <strong id="admin-referral-paid">
+         —
+        </strong>
+       </article>
+       <article class="admin-stat-card">
+        <span>
+         Reward per friend
+        </span>
+        <strong id="admin-referral-reward">
+         —
+        </strong>
+       </article>
+      </div>
+      <form class="admin-form" id="referral-settings-form">
+       <label class="form-field">
+        <span>
+         Reward per friend (HFC)
+        </span>
+        <input min="0.00000001" name="rewardHfc" required="" step="0.00000001" type="number" value="1"/>
+       </label>
+       <button class="primary-button" type="submit">
+        Save reward
+       </button>
+      </form>
+      <div class="admin-referral-list" id="admin-referral-list">
+      </div>
+     </section>
+     <section class="admin-page" data-admin-page="orders" hidden="">
+      <div class="section-heading">
+       <h2>
+        Gift exchange requests
+       </h2>
+      </div>
+      <div class="admin-withdrawal-list" id="gift-order-list">
+      </div>
+     </section>
+     <section class="admin-page" data-admin-page="withdrawals" hidden="">
+      <div class="section-heading">
+       <h2>
+        Withdrawal requests
+       </h2>
+      </div>
+      <p class="admin-section-note">
+       Approve, pay manually, or reject a request.
+      </p>
+      <div class="admin-withdrawal-list" id="withdrawal-list">
+      </div>
+     </section>
+     <section class="admin-page" data-admin-page="settings" hidden="">
+      <div class="section-heading">
+       <h2>
+        Coin settings
+       </h2>
+      </div>
+      <form class="admin-form" id="settings-form">
+       <label class="form-field">
+        <span>
+         Reward per tap (HFC)
+        </span>
+        <input min="0.00000001" name="tapRewardHfc" required="" step="0.00000001" type="number" value="0.1"/>
+       </label>
+       <label class="form-field">
+        <span>
+         Withdrawals
+        </span>
+        <select name="withdrawalEnabled">
+         <option value="true">
+          Enabled
+         </option>
+         <option value="false">
+          Disabled
+         </option>
+        </select>
+       </label>
+       <label class="form-field">
+        <span>
+         Withdrawal start time
+        </span>
+        <input name="withdrawalStartsAt" type="datetime-local"/>
+       </label>
+       <label class="form-field">
+        <span>
+         Withdrawal request deadline
+        </span>
+        <input name="deadline" type="datetime-local"/>
+       </label>
+       <label class="form-field">
+        <span>
+         Channel for subscription missions
+        </span>
+        <input maxlength="100" name="subscriptionChannel" placeholder="@hashflow_channel"/>
+       </label>
+       <button class="primary-button" type="submit">
+        Save settings
+       </button>
+      </form>
+     </section>
+     <section class="admin-page" data-admin-page="terms" hidden="">
+      <div class="section-heading">
+       <h2>
+        User agreement
+       </h2>
+      </div>
+      <form class="admin-form admin-terms-form" id="admin-terms-form">
+       <label class="form-field">
+        <span>
+         Agreement EN
+        </span>
+        <textarea maxlength="20000" name="en" required="" rows="12"></textarea>
+       </label>
+       <label class="form-field">
+        <span>
+         Agreement (UK)
+        </span>
+        <textarea maxlength="20000" name="uk" required="" rows="12"></textarea>
+       </label>
+       <button class="primary-button" type="submit">
+        Save agreement
+       </button>
+      </form>
+     </section>
+     <section class="admin-page" data-admin-page="users" hidden="">
+      <div class="section-heading">
+       <h2>
+        Users
+       </h2>
+       <button class="secondary-button" hidden="" id="admin-user-back" type="button">
+        Back to users
+       </button>
+      </div>
+      <div class="admin-user-list" id="user-list">
+      </div>
+      <article class="admin-user-profile" hidden="" id="admin-user-profile">
+      </article>
+      <button class="secondary-button" hidden="" id="users-more" type="button">
+       Load more
+      </button>
+     </section>
+     <section class="admin-page" data-admin-page="admins" hidden="">
+      <div class="admin-owner-tools" id="admin-owner-tools">
+       <div class="section-heading">
+        <h2>
+         Administrator accounts
+        </h2>
+       </div>
+       <form class="admin-form" id="admin-account-form">
+        <label class="form-field">
+         <span>
+          Administrator login
+         </span>
+         <input autocomplete="off" maxlength="48" minlength="3" name="login" required=""/>
+        </label>
+        <label class="form-field">
+         <span>
+          Administrator password (at least 12 characters)
+         </span>
+         <input autocomplete="new-password" maxlength="128" minlength="12" name="password" required="" type="password"/>
+        </label>
+        <button class="primary-button" type="submit">
+         Create account
+        </button>
+       </form>
+       <p aria-live="polite" class="admin-status" id="admin-account-status" role="status">
+       </p>
+      </div>
+     </section>
+    </div>
+   </section>
+  </main>
+ </body>
 </html>
