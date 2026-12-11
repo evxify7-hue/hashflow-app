@@ -630,7 +630,36 @@ function createParticles() {
   }
 }
 
+let miningAudioContext = null;
+
+function playMiningTapFeedback() {
+  const haptic = window.Telegram?.WebApp?.HapticFeedback;
+  if (haptic?.impactOccurred) haptic.impactOccurred("light");
+  else if (typeof navigator.vibrate === "function") navigator.vibrate(12);
+
+  try {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+    miningAudioContext ||= new AudioContextClass();
+    if (miningAudioContext.state === "suspended") miningAudioContext.resume().catch(() => {});
+    const now = miningAudioContext.currentTime;
+    const oscillator = miningAudioContext.createOscillator();
+    const gain = miningAudioContext.createGain();
+    oscillator.type = "sine";
+    oscillator.frequency.setValueAtTime(420, now);
+    oscillator.frequency.exponentialRampToValueAtTime(620, now + 0.06);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.04, now + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
+    oscillator.connect(gain);
+    gain.connect(miningAudioContext.destination);
+    oscillator.start(now);
+    oscillator.stop(now + 0.1);
+  } catch (_) {}
+}
+
 async function tap(event) {
+  playMiningTapFeedback();
   const button = document.querySelector("#mine-button");
   button.classList.add("pressed");
   window.setTimeout(() => button.classList.remove("pressed"), 100);
