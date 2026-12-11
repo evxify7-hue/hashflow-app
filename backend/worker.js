@@ -1364,12 +1364,13 @@ async function handleApi(request, env, origin) {
               users.telegram_username,
               users.first_name,
               users.last_name,
-              COUNT(referrals.referred_telegram_user_id) AS referral_count
+              COALESCE(mining_accounts.taps_total, 0) AS tap_count,
+              COALESCE(mining_accounts.balance_nano, '0') AS balance_nano
          FROM users
-         INNER JOIN referrals
-           ON referrals.referrer_telegram_user_id = users.telegram_user_id
-        GROUP BY users.telegram_user_id
-        ORDER BY referral_count DESC, users.last_seen_at DESC
+         LEFT JOIN mining_accounts
+           ON mining_accounts.telegram_user_id = users.telegram_user_id
+        WHERE COALESCE(mining_accounts.taps_total, 0) > 0
+        ORDER BY mining_accounts.taps_total DESC, users.last_seen_at DESC
         LIMIT 10`,
     ).all();
     return json({

@@ -10,10 +10,10 @@
       @media (max-width:680px){.topbar{position:sticky!important;left:50%!important;width:100vw!important;max-width:none!important;margin:0 0 0 -50vw!important;padding:0 16px!important}.app-shell{padding-left:16px!important;padding-right:16px!important}}
     </style>
     <link rel="stylesheet" href="./styles-premium.css?v=196ecb3" />
-    <link rel="stylesheet" href="./styles-final-extra.css?v=consent2" />
+    <link rel="stylesheet" href="./styles-final-extra.css?v=taps-leaderboard3" />
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <script src="./config.js" defer></script>
-    <script src="./app.js?v=consent2" defer></script>
+    <script src="./app.js?v=taps-leaderboard3" defer></script>
   </head>
   <body>
     <section class="consent-gate" id="consent-gate" hidden>
@@ -44,7 +44,7 @@
         <section class="view active" id="mine-view">
           <div class="mine-heading">
             <div><p class="eyebrow">HASHFLOW_TAP MINI APP</p><h1><span id="welcome-prefix">Привіт</span>, <span id="welcome-name" data-i18n="miner">майнер</span></h1></div>
-            <div class="streak"><small data-i18n="taps">НАЖАТИЙ</small><strong id="tap-count">0</strong></div>
+
           </div>
 
           <section class="mine-stage" aria-labelledby="mine-stage-title">
@@ -59,6 +59,8 @@
             <div class="mine-rate"><span data-i18n="perTap">ЗА НАЖАТИЕ</span><strong id="tap-reward">+0.1 HFC</strong></div>
             <div class="tap-particles" id="tap-particles" aria-hidden="true"></div>
           </section>
+
+          <div class="mine-tap-counter"><small data-i18n="taps">НАТИСКАНЬ</small><strong id="tap-count">0</strong></div>
 
           <article class="balance-chart-card">
             <div class="balance-chart-heading"><div><p class="card-label" data-i18n="balanceHistory">ДИНАМИКА БАЛАНСА</p><h2 id="chart-balance">0.00 HFC</h2></div><span class="chart-period" data-i18n="recentActivity">Последние действия</span></div>
@@ -75,7 +77,7 @@
 
           <div class="section-heading"><div><p class="eyebrow" data-i18n="quickStart">БЫСТРЫЙ СТАРТ</p><h2 data-i18n="nextMissions">Следующие миссии</h2></div><button class="text-button" data-view-link="missions" data-i18n="allMissions">Все миссии →</button></div>
           <div class="mission-preview" id="mission-preview"></div>
-          <div class="section-heading"><div><p class="eyebrow" data-i18n="communityTop">ТОП КОМЬЮНИТИ</p><h2 data-i18n="friendsRanking">Топ 10 пользователей</h2></div></div>
+          <div class="section-heading"><div><p class="eyebrow" data-i18n="communityTop">ТОП КОМЬЮНИТИ</p><h2 data-i18n="friendsRanking">Топ 10 по нажатиям</h2></div></div>
           <div class="leaderboard-list home-leaderboard-list" id="home-referral-leaderboard"></div>
         </section>
 
@@ -97,7 +99,7 @@
             </section>
           <div class="section-heading"><div><p class="eyebrow" data-i18n="yourFriends">ВАШИ ДРУЗЬЯ</p><h2 data-i18n="inviteHistory">История приглашений</h2></div></div>
           <div class="referral-list" id="referral-list"></div>
-          <div class="section-heading"><div><p class="eyebrow" data-i18n="communityTop">ТОП КОМЬЮНИТИ</p><h2 data-i18n="friendsRanking">Топ 10 пользователей</h2></div></div>
+          <div class="section-heading"><div><p class="eyebrow" data-i18n="communityTop">ТОП КОМЬЮНИТИ</p><h2 data-i18n="friendsRanking">Топ 10 по нажатиям</h2></div></div>
           <div class="leaderboard-list" id="referral-leaderboard"></div>
         </section>
 
