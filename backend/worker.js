@@ -830,6 +830,14 @@ async function handleApi(request, env, origin) {
     if (!mission) return json({ error: "Mission not found." }, 404, origin);
     const claimed = await env.DB.prepare("SELECT claimed_at FROM mission_progress WHERE telegram_user_id = ? AND mission_id = ?").bind(user.id, missionId).first();
     if (claimed?.claimed_at) return json({ error: "Mission reward already claimed." }, 409, origin);
+    if (mission.condition_type === "referrals") {
+      const { total = 0 } = await env.DB.prepare(
+        "SELECT COUNT(*) AS total FROM referrals WHERE referrer_telegram_user_id = ?",
+      ).bind(user.id).first() || {};
+      if (Number(total) < Number(mission.target)) {
+        return json({ error: "Invite enough friends to complete this mission." }, 409, origin);
+      }
+    }
     const now = Math.floor(Date.now() / 1000);
     await env.DB.batch([
       env.DB.prepare("INSERT INTO mission_progress (telegram_user_id, mission_id, claimed_at) VALUES (?, ?, ?) ON CONFLICT(telegram_user_id, mission_id) DO UPDATE SET claimed_at = excluded.claimed_at").bind(user.id, missionId, now),

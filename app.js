@@ -446,8 +446,9 @@ function missionCard(mission) {
     const card = document.createElement("article");
     card.className = `mission-card${mission.claimed ? " completed" : ""}`;
     const subscriptionMission = mission.condition_type === "subscription";
+    const referralMissionPending = mission.condition_type === "referrals" && current < target;
     const channelUrl = typeof mission.subscription_url === "string" ? mission.subscription_url.trim() : "";
-    card.innerHTML = `<h3></h3><p></p>${subscriptionMission && channelUrl ? '<a class="mission-channel-link" target="_blank" rel="noopener noreferrer"></a>' : ""}<div class="mission-progress"><span style="width:${percent}%"></span></div><div class="mission-meta"><strong>+${nanoToCoins(mission.reward_nano)} HFC</strong><button type="button" ${mission.claimed ? "disabled" : ""}></button></div>`;
+    card.innerHTML = `<h3></h3><p></p>${subscriptionMission && channelUrl ? '<a class="mission-channel-link" target="_blank" rel="noopener noreferrer"></a>' : ""}<div class="mission-progress"><span style="width:${percent}%"></span></div><div class="mission-meta"><strong>+${nanoToCoins(mission.reward_nano)} HFC</strong><button type="button" ${mission.claimed || referralMissionPending ? "disabled" : ""}></button></div>`;
     card.querySelector("h3").textContent = title;
     card.querySelector("p").textContent = description;
     const channelLink = card.querySelector(".mission-channel-link");
@@ -456,7 +457,7 @@ function missionCard(mission) {
         channelLink.textContent = t("openChannel");
     }
     const button = card.querySelector("button");
-    button.textContent = mission.claimed ? t("missionClaimed") : subscriptionMission ? t("completeMission") : t("claim");
+    button.textContent = mission.claimed ? t("missionClaimed") : referralMissionPending ? `${Math.min(current, target)} / ${target}` : subscriptionMission ? t("completeMission") : t("claim");
     button.addEventListener("click", () => claimMission(mission.id));
     return card;
 }
