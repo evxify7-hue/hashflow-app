@@ -94,10 +94,10 @@ function t(key, values = {}) {
 }
 
 function setAppLanguage(language) {
-  const next = ["ru","en","uk"].includes(language) ? language : "ru";
+  const next = ["uk", "en"].includes(language) ? language : "uk";
   state.language = next;
   document.documentElement.lang = next;
-  document.title = next === "en" ? "HashFlow_Tap — Tap mining" : next === "uk" ? "HashFlow_Tap — Майнінг" : "HashFlow_Tap — тап майнинг";
+  document.title = next === "en" ? "HashFlow_Tap — Tap mining" : "HashFlow_Tap — Майнінг";
   try { localStorage.setItem("hashflow-language", next); } catch {}
   ["app-language","settings-language","consent-language"].forEach((id) => {
     const select = document.querySelector(`#${id}`);
@@ -839,8 +839,9 @@ async function setupConsent() {
 }
 
 window.addEventListener("DOMContentLoaded", async () => {
-  let savedLanguage = "ru";
-  try { savedLanguage = localStorage.getItem("hashflow-language") || "ru"; } catch {}
+  let savedLanguage = "uk";
+  try { savedLanguage = localStorage.getItem("hashflow-language"); } catch {}
+  if (!["uk", "en"].includes(savedLanguage)) savedLanguage = "uk";
   setAppLanguage(savedLanguage);
   ["app-language","settings-language","consent-language"].forEach((id) => {
     const select = document.querySelector(`#${id}`);

@@ -4,13 +4,12 @@ const termsStatus = document.querySelector("#terms-status");
 let agreement = null;
 let loadFailed = false;
 const termsMessages = {
-  ru: { title:"Пользовательское соглашение", language:"Язык", home:"HashFlow_Tap — главная", loading:"Загружаем соглашение…", config:"Сначала укажите URL backend в config.js.", https:"Backend должен использовать HTTPS.", response:"Backend вернул некорректный ответ", invalid:"Backend вернул некорректный текст соглашения.", failed:"Не удалось загрузить соглашение." },
-  en: { title:"User Agreement", language:"Language", home:"HashFlow_Tap — home", loading:"Loading agreement…", config:"Set the backend URL in config.js first.", https:"The backend must use HTTPS.", response:"The backend returned an invalid response", invalid:"The backend returned invalid agreement text.", failed:"Could not load the agreement." },
-  uk: { title:"Угода користувача", language:"Мова", home:"HashFlow_Tap — головна", loading:"Завантажуємо угоду…", config:"Спочатку вкажіть URL backend у config.js.", https:"Backend має використовувати HTTPS.", response:"Backend повернув некоректну відповідь", invalid:"Backend повернув некоректний текст угоди.", failed:"Не вдалося завантажити угоду." }
+  uk: { title:"Угода користувача", language:"Мова", home:"HashFlow_Tap — головна", loading:"Завантажуємо угоду…", config:"Спочатку вкажіть URL backend у config.js.", https:"Backend має використовувати HTTPS.", response:"Backend повернув некоректну відповідь", invalid:"Backend повернув некоректний текст угоди.", failed:"Не вдалося завантажити угоду." },
+  en: { title:"User Agreement", language:"Language", home:"HashFlow_Tap — home", loading:"Loading agreement…", config:"Set the backend URL in config.js first.", https:"The backend must use HTTPS.", response:"The backend returned an invalid response", invalid:"The backend returned invalid agreement text.", failed:"Could not load the agreement." }
 };
 
 function termsMessage(key) {
-  return termsMessages[termsLanguage.value]?.[key] || termsMessages.ru[key];
+  return (termsMessages[termsLanguage.value] || termsMessages.uk)[key];
 }
 
 function getTermsApiUrl() {
@@ -52,24 +51,23 @@ async function loadAgreement() {
   } catch {
     throw new Error(`${termsMessage("response")} (${response.status}).`);
   }
-  if (!response.ok) throw new Error(data.error || `Ошибка backend (${response.status}).`);
-  if (!data.terms || typeof data.terms.ru !== "string"
-    || typeof data.terms.en !== "string" || typeof data.terms.uk !== "string") {
+  if (!response.ok) throw new Error(data.error || `${termsMessage("response")} (${response.status}).`);
+  if (!data.terms || typeof data.terms.uk !== "string" || typeof data.terms.en !== "string") {
     throw new Error(termsMessage("invalid"));
   }
-  agreement = data.terms;
+  agreement = { uk: data.terms.uk, en: data.terms.en };
   renderAgreement(termsLanguage.value);
 }
 
-let initialLanguage = new URLSearchParams(location.search).get("lang");
-if (!["ru", "en", "uk"].includes(initialLanguage)) {
-  try {
-    initialLanguage = localStorage.getItem("hashflow-language");
-  } catch (error) {
-    console.warn("Could not read the selected language.", error);
-  }
+let initialLanguage = "uk";
+try {
+  const savedLanguage = localStorage.getItem("hashflow-language");
+  initialLanguage = ["uk", "en"].includes(savedLanguage) ? savedLanguage : "uk";
+  localStorage.setItem("hashflow-language", initialLanguage);
+} catch (error) {
+  console.warn("Could not save the selected language.", error);
 }
-termsLanguage.value = ["ru", "en", "uk"].includes(initialLanguage) ? initialLanguage : "ru";
+termsLanguage.value = ["uk", "en"].includes(initialLanguage) ? initialLanguage : "uk";
 renderAgreement(termsLanguage.value);
 termsStatus.textContent = termsMessage("loading");
 loadAgreement().catch((error) => {
