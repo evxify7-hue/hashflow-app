@@ -145,6 +145,15 @@ function toast(message) {
   toast.timer = window.setTimeout(() => element.classList.remove("show"), 2600);
 }
 
+function hapticNavTap() {
+  const haptic = window.Telegram?.WebApp?.HapticFeedback;
+  if (haptic?.selectionChanged) {
+    haptic.selectionChanged();
+  } else if (typeof navigator.vibrate === "function") {
+    navigator.vibrate(10);
+  }
+}
+
 function navigate(view) {
   document.querySelectorAll(".view").forEach((element) => element.classList.toggle("active", element.id === `${view}-view`));
   document.querySelectorAll(".nav-item").forEach((button) => button.classList.toggle("active", button.dataset.view === view));
@@ -811,7 +820,10 @@ window.addEventListener("DOMContentLoaded", async () => {
     try { await navigator.clipboard.writeText(match[1]); toast(t("idCopied")); }
     catch { toast(match[1]); }
   });
-  document.querySelectorAll("[data-view]").forEach((button) => button.addEventListener("click", () => navigate(button.dataset.view)));
+  document.querySelectorAll("[data-view]").forEach((button) => button.addEventListener("click", () => {
+    hapticNavTap();
+    navigate(button.dataset.view);
+  }));
   document.querySelectorAll("[data-view-link]").forEach((button) => button.addEventListener("click", () => navigate(button.dataset.viewLink)));
   document.querySelector("#modal-close").addEventListener("click", closeModal);
   document.querySelector("#withdraw-button").addEventListener("click", openWithdrawalModal);
