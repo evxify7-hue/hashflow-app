@@ -800,8 +800,14 @@ async function setupConsent() {
   try {
     const termsData = await api("/api/terms");
     state.terms = termsData;
-    const profile = await api("/api/profile", { method: "POST", body: {} });
+    const consentData = await api("/api/consent");
+    if (!consentData.accepted) {
+      gate.hidden = false;
+      submit.disabled = true;
+      return;
+    }
     gate.hidden = true;
+    const profile = await api("/api/profile", { method: "POST", body: {} });
     const backendProfile = profile.profile;
     state.profile = backendProfile;
     renderProfile();
