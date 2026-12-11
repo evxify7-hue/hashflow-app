@@ -1273,8 +1273,15 @@ async function handleApi(request, env, origin) {
       }
     }
     const profile = await env.DB.prepare(
-      `SELECT telegram_user_id, telegram_username, first_name, last_name, balance_nano
-         FROM users WHERE telegram_user_id = ?`,
+      `SELECT users.telegram_user_id,
+              users.telegram_username,
+              users.first_name,
+              users.last_name,
+              COALESCE(mining_accounts.balance_nano, users.balance_nano, '0') AS balance_nano
+         FROM users
+         LEFT JOIN mining_accounts
+           ON mining_accounts.telegram_user_id = users.telegram_user_id
+        WHERE users.telegram_user_id = ?`,
     ).bind(user.id).first();
     const [earned, { results: rentals }] = await Promise.all([
       env.DB.prepare(

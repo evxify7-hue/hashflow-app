@@ -476,8 +476,10 @@ function renderReferrals() {
 }
 
 function renderAccount() {
-  if (!state.account) return;
-  const balance = nanoToCoins(state.account.balance_nano);
+  const accountBalance = state.account?.balance_nano;
+  const profileBalance = state.profile?.balance_nano;
+  if (!accountBalance && !profileBalance) return;
+  const balance = nanoToCoins(accountBalance || profileBalance || "0");
   document.querySelector("#top-balance").textContent = balance;
   document.querySelector("#balance").textContent = balance;
   document.querySelector("#profile-balance").textContent = balance;
@@ -795,6 +797,8 @@ async function setupConsent() {
     gate.hidden = true;
     const backendProfile = profile.profile;
     state.profile = backendProfile;
+    renderProfile();
+    renderAccount();
     const telegram = window.Telegram?.WebApp;
     if (telegram?.user) {
       const name = [telegram.user.first_name, telegram.user.last_name].filter(Boolean).join(" ");
