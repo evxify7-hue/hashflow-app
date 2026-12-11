@@ -4,6 +4,7 @@
   <meta charset="utf-8"/>
   <style>
    @media (max-width:680px){.topbar{position:sticky!important;left:50%!important;width:100vw!important;max-width:none!important;margin:0 0 0 -50vw!important;padding:0 16px!important}.app-shell{padding-left:16px!important;padding-right:16px!important}}
+    .bulk-gift-builder{margin:18px 0}.bulk-gift-builder .section-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}.bulk-gift-builder .section-heading h3{margin:0}.bulk-gift-rows{display:grid;grid-column:1/-1;gap:4px;width:100%}.bulk-gift-row{display:grid;grid-template-columns:minmax(0,1.4fr) 76px minmax(110px,.7fr) minmax(0,1.2fr) 94px;align-items:end;gap:8px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.1)}.bulk-gift-row .form-field{min-width:0;margin:0}.bulk-gift-row .secondary-button{min-height:40px}.bulk-gift-form-actions{display:flex;grid-column:1/-1;justify-content:flex-end;gap:8px}@media(max-width:680px){.bulk-gift-row{grid-template-columns:minmax(0,1fr) 76px}.bulk-gift-row .bulk-gift-price,.bulk-gift-row .bulk-gift-image{grid-column:1/-1}.bulk-gift-row .secondary-button{grid-column:1/-1}.bulk-gift-builder .section-heading{align-items:flex-start}}
   </style>
   <meta content="width=device-width,initial-scale=1" name="viewport"/>
   <title>
@@ -14,7 +15,7 @@
   <link href="./styles-final-extra.css?v=196ecb3" rel="stylesheet"/>
   <script defer="" src="./config.js">
   </script>
-    <script defer="" src="./admin.js?v=remove-russian-1">
+    <script defer="" src="./admin.js?v=bulk-gifts-1">
   </script>
  </head>
  <body>
@@ -307,6 +308,20 @@
         Save gift
        </button>
       </form>
+      <section class="bulk-gift-builder">
+       <div class="section-heading">
+        <h3>Add multiple gifts</h3>
+        <button class="secondary-button" id="add-bulk-gift-row" type="button">Add row</button>
+       </div>
+       <p class="admin-section-note">Enter several gifts and save them together.</p>
+       <form class="admin-form" id="bulk-gift-form">
+        <div class="bulk-gift-rows" id="bulk-gift-rows"></div>
+        <div class="bulk-gift-form-actions">
+         <button class="primary-button" type="submit">Save all gifts</button>
+        </div>
+       </form>
+       <p class="admin-status" id="bulk-gift-status" role="status" aria-live="polite"></p>
+      </section>
       <div class="admin-gift-list" id="gift-list">
       </div>
      </section>

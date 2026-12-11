@@ -178,6 +178,14 @@ function fillGift(gift) {
     navigate("gifts")
 }
 
+function addBulkGiftRow() {
+    const rows = document.querySelector("#bulk-gift-rows");
+    const row = document.createElement("div");
+    row.className = "bulk-gift-row";
+    row.innerHTML = '<label class="form-field"><span>Gift name</span><input name="title" maxlength="120" required /></label><label class="form-field"><span>Emoji</span><input name="emoji" maxlength="12" value="🎁" /></label><label class="form-field bulk-gift-price"><span>Price (HFC)</span><input name="priceHfc" type="number" min="0.00000001" step="0.00000001" required /></label><label class="form-field bulk-gift-image"><span>Image / URL</span><input name="imageUrl" maxlength="500" /></label><label class="form-field"><span>Order</span><input name="sortOrder" type="number" value="0" /></label><button class="secondary-button" type="button" data-remove-bulk-gift>Remove</button>';
+    rows.append(row);
+}
+
 async function loadGiftOrders() {
     const data = await request("/api/admin/gift-orders");
     const list = document.querySelector("#gift-order-list");
@@ -523,6 +531,51 @@ document.querySelector("#gift-form").addEventListener("submit", async (event) =>
     } catch (error) {
         status.textContent = error.message
     }
+});
+const bulkGiftRows = document.querySelector("#bulk-gift-rows");
+document.querySelector("#add-bulk-gift-row").addEventListener("click", addBulkGiftRow);
+bulkGiftRows.addEventListener("click", (event) => {
+    const removeButton = event.target.closest("[data-remove-bulk-gift]");
+    if (!removeButton) return;
+    removeButton.closest(".bulk-gift-row").remove();
+    if (!bulkGiftRows.children.length) addBulkGiftRow();
+});
+for (let index = 0; index < 3; index += 1) addBulkGiftRow();
+document.querySelector("#bulk-gift-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const saveButton = form.querySelector('button[type="submit"]');
+    const statusElement = document.querySelector("#bulk-gift-status");
+    const rows = [...bulkGiftRows.querySelectorAll(".bulk-gift-row")];
+    const failures = [];
+    let saved = 0;
+    saveButton.disabled = true;
+    for (const [index, row] of rows.entries()) {
+        try {
+            await request("/api/admin/gifts", "POST", {
+                title: row.querySelector('[name="title"]').value.trim(),
+                emoji: row.querySelector('[name="emoji"]').value.trim() || "🎁",
+                priceNano: hfcToNano(row.querySelector('[name="priceHfc"]').value),
+                imageUrl: row.querySelector('[name="imageUrl"]').value.trim(),
+                sortOrder: Number(row.querySelector('[name="sortOrder"]').value) || 0,
+                active: true,
+            });
+            row.remove();
+            saved += 1;
+        } catch (error) {
+            failures.push(`Row ${index + 1}: ${error.message}`);
+        }
+    }
+    if (!bulkGiftRows.children.length) addBulkGiftRow();
+    try {
+        await loadGifts();
+    } catch (error) {
+        failures.push(error.message);
+    }
+    statusElement.textContent = failures.length
+        ? `Saved ${saved} gifts. ${failures.join(" ")}`
+        : `Saved ${saved} gifts.`;
+    saveButton.disabled = false;
 });
 document.querySelector("#settings-form").addEventListener("submit", async (event) => {
     event.preventDefault();
