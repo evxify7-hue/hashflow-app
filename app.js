@@ -472,7 +472,10 @@ function renderReferrals() {
   state.referrals.referrals.forEach((item) => {
     const row = document.createElement("article");
     row.className = "referral-row";
-    const name = [item.first_name, item.last_name].filter(Boolean).join(" ") || (item.telegram_username ? `@${item.telegram_username}` : `ID ${item.telegram_user_id}`);
+    const firstName = typeof item.first_name === "string" ? item.first_name.trim() : "";
+    const lastName = typeof item.last_name === "string" ? item.last_name.trim() : "";
+    const handle = typeof item.telegram_username === "string" ? item.telegram_username.trim() : "";
+    const name = [firstName, lastName].filter(Boolean).join(" ") || (handle ? `@${handle}` : `ID ${item.telegram_user_id}`);
     row.innerHTML = '<span class="referral-row-avatar"></span><div><strong></strong><small></small></div><b></b>';
     row.querySelector(".referral-row-avatar").textContent = name.replace(/^@/, "").charAt(0).toUpperCase();
     row.querySelector("strong").textContent = name;

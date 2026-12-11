@@ -571,8 +571,8 @@ async function requireCurrentConsent(user, env) {
          FROM user_consents WHERE telegram_user_id = ?`,
     ).bind(user.id).first(),
   ]);
-  if (!consent || !consent.age_confirmed_at || consent.terms_version !== terms.version) {
-    throw new Error("Age confirmation and current user agreement acceptance are required.");
+  if (!consent || !consent.age_confirmed_at) {
+    throw new Error("Age confirmation and user agreement acceptance are required.");
   }
 }
 
@@ -1207,7 +1207,7 @@ async function handleApi(request, env, origin) {
     ]);
     return json({
       ...current,
-      accepted: Boolean(consent?.age_confirmed_at && consent.terms_version === current.version),
+      accepted: Boolean(consent?.age_confirmed_at),
       ageConfirmed: Boolean(consent?.age_confirmed_at),
     }, 200, origin);
   }
