@@ -10,10 +10,10 @@
       @media (max-width:680px){.topbar{position:sticky!important;left:50%!important;width:100vw!important;max-width:none!important;margin:0 0 0 -50vw!important;padding:0 16px!important}.app-shell{padding-left:16px!important;padding-right:16px!important}}
     </style>
     <link rel="stylesheet" href="./styles-premium.css?v=196ecb3" />
-    <link rel="stylesheet" href="./styles-final-extra.css?v=196ecb3" />
+    <link rel="stylesheet" href="./styles-final-extra.css?v=profile1" />
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <script src="./config.js" defer></script>
-    <script src="./app.js?v=196ecb5" defer></script>
+    <script src="./app.js?v=profile1" defer></script>
   </head>
   <body>
     <section class="consent-gate" id="consent-gate" hidden>
@@ -113,7 +113,7 @@
         </section>
 
         <section class="view" id="profile-view">
-          <div class="profile-hero"><span class="profile-avatar" id="profile-avatar">H</span><div><p class="eyebrow" data-i18n="myAccount">МОЙ АККАУНТ</p><h1 id="profile-name" data-i18n="profileFallbackName">HashFlow_Tap пользователь</h1><span id="profile-id" data-i18n="telegramAccount">Telegram аккаунт</span><small id="profile-username" data-i18n="noUsername">@пользователь</small></div></div>
+          <div class="profile-hero"><span class="profile-avatar" id="profile-avatar"><img id="profile-avatar-image" alt="" hidden /><span id="profile-avatar-fallback">H</span></span><div><p class="eyebrow" data-i18n="myAccount">МОЙ АККАУНТ</p><h1 id="profile-name" data-i18n="profileFallbackName">HashFlow_Tap пользователь</h1><span id="profile-id" data-i18n="telegramAccount">Telegram аккаунт</span><small id="profile-username" data-i18n="noUsername">@пользователь</small></div></div>
           <article class="balance-card"><div><p class="card-label" data-i18n="miningBalance">МАЙНИНГ БАЛАНС</p><strong class="profile-balance"><span id="profile-balance">0.00</span> HFC</strong></div><span class="coin-icon">H</span></article>
           <div class="settings-list">
             <label class="setting-row"><span class="setting-icon">ЯЗ</span><span><strong data-i18n="appLanguage">Язык приложения</strong><small data-i18n="languageOptions">Русский, English или Українська</small></span><select class="language-select" id="settings-language" aria-label="Язык приложения" data-i18n-aria="appLanguage"><option value="ru">RU</option><option value="en">EN</option><option value="uk">UA</option></select></label>

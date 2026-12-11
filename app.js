@@ -469,13 +469,39 @@ function renderProfile() {
   const userId = telegramUser?.id || state.profile.telegram_user_id;
   const fullName = [firstName, lastName].filter(Boolean).join(" ");
   const displayName = fullName || (username ? `@${username}` : t("noUser"));
-  document.querySelector("#welcome-name").textContent = fullName || username || t("miner");
+  const nickname = username ? `@${username}` : fullName;
+  document.querySelector("#welcome-name").textContent = nickname || t("miner");
   document.querySelector("#welcome-prefix").textContent = telegramUser ? t("welcome") : "HashFlow_Tap";
-  document.querySelector("#profile-name").textContent = fullName || (username ? `@${username}` : `HashFlow_Tap ${t("noUser").toLowerCase()}`);
-  document.querySelector("#profile-avatar").textContent = displayName.charAt(0).toUpperCase();
+  document.querySelector("#profile-name").textContent = fullName || nickname || `HashFlow_Tap ${t("noUser").toLowerCase()}`;
+  setProfileAvatar(telegramUser?.photo_url, displayName.charAt(0).toUpperCase());
   document.querySelector("#profile-id").textContent = username ? `@${username}` : t("telegramAccount");
   document.querySelector("#profile-username").textContent = username ? `@${username}` : t("noUsername");
   document.querySelector("#profile-telegram-id").textContent = userId ? `${displayName} · ID ${userId}` : t("openThroughTelegram");
+}
+
+function setProfileAvatar(photoUrl, fallbackText) {
+  const avatar = document.querySelector("#profile-avatar");
+  const image = document.querySelector("#profile-avatar-image");
+  const fallback = document.querySelector("#profile-avatar-fallback");
+  if (!avatar || !image || !fallback) return;
+  fallback.textContent = fallbackText || "H";
+  if (typeof photoUrl === "string" && /^https?:\/\//i.test(photoUrl)) {
+    image.onerror = () => {
+      image.hidden = true;
+      fallback.hidden = false;
+    };
+    image.onload = () => {
+      image.hidden = false;
+      fallback.hidden = true;
+    };
+    image.src = photoUrl;
+  } else {
+    image.onload = null;
+    image.onerror = null;
+    image.removeAttribute("src");
+    image.hidden = true;
+    fallback.hidden = false;
+  }
 }
 
 function updateWithdrawalNote() {
@@ -716,13 +742,14 @@ async function setupConsent() {
     const telegram = window.Telegram?.WebApp;
     if (telegram?.user) {
       const name = [telegram.user.first_name, telegram.user.last_name].filter(Boolean).join(" ");
-      document.querySelector("#welcome-name").textContent = name || telegram.user.username || t("miner");
+      const nickname = telegram.user.username ? `@${telegram.user.username}` : name;
+      document.querySelector("#welcome-name").textContent = nickname || t("miner");
       document.querySelector("#welcome-prefix").textContent = t("welcome");
-      document.querySelector("#profile-name").textContent = name || (telegram.user.username ? `@${telegram.user.username}` : `HashFlow_Tap ${t("noUser").toLowerCase()}`);
-      document.querySelector("#profile-avatar").textContent = (name || telegram.user.username || "H").charAt(0).toUpperCase();
-      document.querySelector("#profile-id").textContent = `${t("telegramUser")} · @${telegram.user.username || t("noUser").toLowerCase()}`;
+      document.querySelector("#profile-name").textContent = name || nickname || `HashFlow_Tap ${t("noUser").toLowerCase()}`;
+      setProfileAvatar(telegram.user.photo_url, (name || telegram.user.username || "H").charAt(0).toUpperCase());
+      document.querySelector("#profile-id").textContent = `${t("telegramUser")} · ${telegram.user.username ? `@${telegram.user.username}` : t("noUser")}`;
       document.querySelector("#profile-username").textContent = telegram.user.username ? `@${telegram.user.username}` : t("noUsername");
-      document.querySelector("#profile-telegram-id").textContent = `${name || telegram.user.username || t("noUser")} · ID ${telegram.user.id}`;
+      document.querySelector("#profile-telegram-id").textContent = `${name || nickname || t("noUser")} · ID ${telegram.user.id}`;
     } else {
       document.querySelector("#welcome-name").textContent = t("miner");
       document.querySelector("#welcome-prefix").textContent = "HashFlow_Tap";
