@@ -494,8 +494,9 @@ function renderAccount() {
   document.querySelector("#balance").textContent = balance;
   document.querySelector("#profile-balance").textContent = balance;
   document.querySelector("#total-mined").textContent = balance;
-  document.querySelector("#total-taps").textContent = String(state.account.taps_total);
-  document.querySelector("#tap-count").textContent = String(state.account.taps_total);
+  const totalTaps = Number(state.account?.taps_total || 0);
+  document.querySelector("#total-taps").textContent = String(totalTaps);
+  document.querySelector("#tap-count").textContent = String(totalTaps);
   renderBalanceChart();
 }
 
@@ -798,13 +799,39 @@ async function setupConsent() {
   const terms = document.querySelector("#consent-terms");
   const submit = document.querySelector("#consent-submit");
   const form = document.querySelector("#consent-form");
+  let consentResolved = false;
+  let consentAccepted = false;
   const sync = () => { submit.disabled = !terms.checked; };
   terms.addEventListener("change", sync);
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    submit.disabled = true;
+    try {
+      await api("/api/consent", { method: "POST", body: { ageConfirmed: true, termsAccepted: true, termsVersion: state.terms?.version } });
+      consentAccepted = true;
+      gate.hidden = true;
+      const profile = await api("/api/profile", { method: "POST", body: {} });
+      state.profile = profile.profile;
+      renderProfile();
+      renderAccount();
+      await loadNotificationSettings();
+      await refresh();
+    } catch (error) {
+      gate.hidden = consentAccepted;
+      if (consentAccepted) toast(error.message);
+      else {
+        document.querySelector("#consent-status").textContent = error.message;
+        submit.disabled = false;
+      }
+    }
+  });
+
   try {
-    const termsData = await api("/api/terms");
-    state.terms = termsData;
     const consentData = await api("/api/consent");
-    if (!consentData.accepted) {
+    consentResolved = true;
+    consentAccepted = consentData.accepted === true || consentData.ageConfirmed === true;
+    state.terms = consentData;
+    if (!consentAccepted) {
       gate.hidden = false;
       submit.disabled = true;
       return;
@@ -840,22 +867,10 @@ async function setupConsent() {
     }
     await loadNotificationSettings();
   } catch (error) {
-    gate.hidden = false;
+    gate.hidden = consentAccepted || !consentResolved;
+    if (gate.hidden) toast(error.message);
+    else document.querySelector("#consent-status").textContent = error.message;
   }
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    submit.disabled = true;
-    try {
-      await api("/api/consent", { method: "POST", body: { ageConfirmed: true, termsAccepted: true, termsVersion: state.terms?.version } });
-      await api("/api/profile", { method: "POST", body: {} });
-      gate.hidden = true;
-      await loadNotificationSettings();
-      await refresh();
-    } catch (error) {
-      document.querySelector("#consent-status").textContent = error.message;
-      submit.disabled = false;
-    }
-  });
 }
 
 window.addEventListener("DOMContentLoaded", async () => {
