@@ -346,21 +346,24 @@ const TELEGRAM_NOTIFICATION_INTERVAL_SECONDS = 15 * 60;
 const TELEGRAM_NOTIFICATION_MESSAGES = {
   ru: {
     referral: "🎉 По вашей ссылке пришли {count} друзей. Новую карточку достижения можно отправить из раздела «Друзья».",
-    mission: "🆕 Новая миссия в HashFlow: {title}. Открыть: {url}",
+    "referral-first": "🎉 По вашей ссылке пришёл первый друг. Поделитесь карточкой достижения из раздела «Друзья».",
+    mission: "🆕 Новая миссия в HashFlow_Tap: {title}. Открыть: {url}",
     "gift-approved": "🎁 Заявка на подарок «{title}» одобрена.",
     "gift-rejected": "Заявка на подарок «{title}» отклонена. HFC возвращены на баланс.",
     "gift-fulfilled": "🎁 Подарок «{title}» отмечен как выданный.",
   },
   en: {
     referral: "🎉 {count} friends joined through your link. Share your new achievement card from the Friends tab.",
-    mission: "🆕 New HashFlow mission: {title}. Open: {url}",
+    "referral-first": "🎉 Your first friend joined through your link. Share your achievement card from the Friends tab.",
+    mission: "🆕 New HashFlow_Tap mission: {title}. Open: {url}",
     "gift-approved": "🎁 Your request for “{title}” was approved.",
     "gift-rejected": "Your request for “{title}” was declined. HFC has been returned to your balance.",
     "gift-fulfilled": "🎁 Your “{title}” gift is marked as fulfilled.",
   },
   uk: {
     referral: "🎉 За вашим посиланням прийшли {count} друзів. Нову картку досягнення можна надіслати з розділу «Друзі».",
-    mission: "🆕 Нова місія в HashFlow: {title}. Відкрити: {url}",
+    "referral-first": "🎉 За вашим посиланням приєднався перший друг. Поділіться карткою досягнення з розділу «Друзі».",
+    mission: "🆕 Нова місія в HashFlow_Tap: {title}. Відкрити: {url}",
     "gift-approved": "🎁 Заявку на подарунок «{title}» схвалено.",
     "gift-rejected": "Заявку на подарунок «{title}» відхилено. HFC повернено на баланс.",
     "gift-fulfilled": "🎁 Подарунок «{title}» позначено як виданий.",
@@ -424,9 +427,9 @@ async function enqueueMissionNotifications(env, mission, now) {
      SELECT 'mission-' || ? || '-' || ? || '-' || preferences.telegram_user_id,
             preferences.telegram_user_id,
             CASE preferences.language
-              WHEN 'en' THEN '🆕 New HashFlow mission: ' || ? || '. Open: ' || ?
-              WHEN 'uk' THEN '🆕 Нова місія в HashFlow: ' || ? || '. Відкрити: ' || ?
-              ELSE '🆕 Новая миссия в HashFlow: ' || ? || '. Открыть: ' || ?
+              WHEN 'en' THEN '🆕 New HashFlow_Tap mission: ' || ? || '. Open: ' || ?
+              WHEN 'uk' THEN '🆕 Нова місія в HashFlow_Tap: ' || ? || '. Відкрити: ' || ?
+              ELSE '🆕 Новая миссия в HashFlow_Tap: ' || ? || '. Открыть: ' || ?
             END,
             ?, 0, ?
        FROM user_notification_preferences AS preferences
@@ -864,7 +867,7 @@ async function handleApi(request, env, origin) {
     if (!gift) return json({ error: "Gift not found." }, 404, origin);
     const account = await env.DB.prepare("SELECT balance_nano FROM mining_accounts WHERE telegram_user_id = ?").bind(user.id).first();
     if (!account || BigInt(account.balance_nano) < BigInt(gift.price_nano)) {
-      return json({ error: "Insufficient HashFlow balance." }, 409, origin);
+      return json({ error: "Insufficient HashFlow_Tap balance." }, 409, origin);
     }
     const now = Math.floor(Date.now() / 1000);
     const id = crypto.randomUUID();
@@ -1262,7 +1265,8 @@ async function handleApi(request, env, origin) {
           "SELECT COUNT(*) AS total FROM referrals WHERE referrer_telegram_user_id = ?",
         ).bind(referralMatch[1]).first();
         if ([1, 5, 10, 25, 50, 100].includes(Number(total))) {
-          await enqueueUserNotification(env, referralMatch[1], "referral", { count: Number(total) }, now);
+          const referralNotification = Number(total) === 1 ? "referral-first" : "referral";
+          await enqueueUserNotification(env, referralMatch[1], referralNotification, { count: Number(total) }, now);
         }
       } catch (error) {
         console.warn("Could not queue referral notification.", error instanceof Error ? error.message : "Unknown error.");

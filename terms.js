@@ -4,9 +4,9 @@ const termsStatus = document.querySelector("#terms-status");
 let agreement = null;
 let loadFailed = false;
 const termsMessages = {
-  ru: { title:"Пользовательское соглашение", language:"Язык", home:"HashFlow — главная", loading:"Загружаем соглашение…", config:"Сначала укажите URL backend в config.js.", https:"Backend должен использовать HTTPS.", response:"Backend вернул некорректный ответ", invalid:"Backend вернул некорректный текст соглашения.", failed:"Не удалось загрузить соглашение." },
-  en: { title:"User Agreement", language:"Language", home:"HashFlow — home", loading:"Loading agreement…", config:"Set the backend URL in config.js first.", https:"The backend must use HTTPS.", response:"The backend returned an invalid response", invalid:"The backend returned invalid agreement text.", failed:"Could not load the agreement." },
-  uk: { title:"Угода користувача", language:"Мова", home:"HashFlow — головна", loading:"Завантажуємо угоду…", config:"Спочатку вкажіть URL backend у config.js.", https:"Backend має використовувати HTTPS.", response:"Backend повернув некоректну відповідь", invalid:"Backend повернув некоректний текст угоди.", failed:"Не вдалося завантажити угоду." }
+  ru: { title:"Пользовательское соглашение", language:"Язык", home:"HashFlow_Tap — главная", loading:"Загружаем соглашение…", config:"Сначала укажите URL backend в config.js.", https:"Backend должен использовать HTTPS.", response:"Backend вернул некорректный ответ", invalid:"Backend вернул некорректный текст соглашения.", failed:"Не удалось загрузить соглашение." },
+  en: { title:"User Agreement", language:"Language", home:"HashFlow_Tap — home", loading:"Loading agreement…", config:"Set the backend URL in config.js first.", https:"The backend must use HTTPS.", response:"The backend returned an invalid response", invalid:"The backend returned invalid agreement text.", failed:"Could not load the agreement." },
+  uk: { title:"Угода користувача", language:"Мова", home:"HashFlow_Tap — головна", loading:"Завантажуємо угоду…", config:"Спочатку вкажіть URL backend у config.js.", https:"Backend має використовувати HTTPS.", response:"Backend повернув некоректну відповідь", invalid:"Backend повернув некоректний текст угоди.", failed:"Не вдалося завантажити угоду." }
 };
 
 function termsMessage(key) {
@@ -27,7 +27,7 @@ function renderAgreement(language) {
   document.querySelector(".terms-heading .sr-only").textContent = termsMessages[language].language;
   termsLanguage.setAttribute("aria-label", termsMessages[language].language);
   document.querySelector(".terms-page > .brand").setAttribute("aria-label", termsMessages[language].home);
-  document.title = `HashFlow — ${termsMessages[language].title.toLowerCase()}`;
+  document.title = `HashFlow_Tap — ${termsMessages[language].title.toLowerCase()}`;
   if (!agreement || typeof agreement[language] !== "string") return;
   termsContent.textContent = agreement[language];
   termsContent.hidden = false;

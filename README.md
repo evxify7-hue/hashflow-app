@@ -1,6 +1,6 @@
-# HashFlow — Telegram Mini App
+# HashFlow_Tap — Telegram Mini App
 
-HashFlow is a Telegram tap-mining app. Users press the animated main button to earn 0.1 HashFlow Coin (HFC) by default. The administrator can change the reward, deadline, missions, Telegram gifts and gift prices.
+HashFlow_Tap is a Telegram tap-mining game. Users press the animated main button to earn 0.1 in-app HFC by default. HFC is an internal game unit, not a standalone blockchain token. The administrator can change the reward, deadlines, missions, gifts and prices.
 
 ## Concept
 
@@ -13,15 +13,31 @@ HashFlow is a Telegram tap-mining app. Users press the animated main button to e
 - Admin-configurable withdrawal deadline
 - Russian, English and Ukrainian agreement support
 
+## BotFather copy
+
+Short descriptions (set the matching language in BotFather):
+
+- RU: `HashFlow_Tap — Telegram-игра с заданиями, внутренними HFC и подарками.`
+- EN: `HashFlow_Tap — a Telegram game with missions, in-app HFC points and gifts.`
+- UK: `HashFlow_Tap — гра в Telegram із завданнями, внутрішніми HFC та подарунками.`
+
+Welcome messages:
+
+- RU: `Добро пожаловать в HashFlow_Tap! Выполняйте задания, приглашайте друзей и используйте внутренние HFC в доступных функциях приложения. Условия подарков и вывода показаны в приложении.`
+- EN: `Welcome to HashFlow_Tap! Complete missions, invite friends, and use in-app HFC in available features. Gift and withdrawal terms are shown in the app.`
+- UK: `Ласкаво просимо до HashFlow_Tap! Виконуйте завдання, запрошуйте друзів і використовуйте внутрішні HFC у доступних функціях застосунку. Умови подарунків і виведення наведені в застосунку.`
+
 ## Deploy D1 migrations
 
-Apply all existing base migrations required by your database, then apply the new HashFlow mining migration:
+Apply all existing base migrations required by your database, then apply the new HashFlow_Tap mining migration:
 
 ```sh
 cd backend
 npx wrangler d1 execute hashflow-db --remote --file=./migration-hashflow-mining.sql
 npx wrangler d1 execute hashflow-db --remote --file=./migration-admin-accounts.sql
 npx wrangler d1 execute hashflow-db --remote --file=./migration-user-notifications.sql
+npx wrangler d1 execute hashflow-db --remote --file=./migration-terms-consent.sql
+npx wrangler d1 execute hashflow-db --remote --file=./migration-terms-hashflow-tap.sql
 npx wrangler deploy
 ```
 
@@ -29,7 +45,7 @@ npx wrangler deploy
 
 Keep the existing `ADMIN_SECRET` Cloudflare Worker secret. The owner enters that same secret to create admin accounts; owner and admin sessions receive different HMAC-signed role tokens derived from it. Admin accounts are stored in D1 with salted PBKDF2 password hashes.
 
-Telegram notifications are disabled by default. Users can opt in from Settings; gift status, referral milestones, and newly activated missions are queued in D1 and delivered by the five-minute Worker cron. Delivery observes the user's local quiet hours (22:00–08:00) and sends at most one message per 15 minutes. Run `migration-admin-accounts.sql` and `migration-user-notifications.sql` before deploying the Worker.
+Telegram notifications are disabled by default. Users can opt in from Settings; gift status, referral milestones, and newly activated missions are queued in D1 and delivered by the five-minute Worker cron. Delivery observes the user's local quiet hours (22:00–08:00) and sends at most one message per 15 minutes. Run the admin-account, notification, and terms migrations before deploying the Worker. `migration-terms-hashflow-tap.sql` updates agreement text to version 6 and prompts users to accept the current terms again. The agreement is a product draft, not legal advice; have local counsel review it before relying on it.
 
 ## Main API routes
 

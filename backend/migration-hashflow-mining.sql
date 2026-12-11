@@ -1,4 +1,4 @@
--- HashFlow tap mining, missions, gifts and coin settings
+-- HashFlow_Tap tap mining, missions, gifts and coin settings
 CREATE TABLE IF NOT EXISTS mining_accounts (
   telegram_user_id TEXT PRIMARY KEY REFERENCES users(telegram_user_id),
   balance_nano TEXT NOT NULL DEFAULT '0',
