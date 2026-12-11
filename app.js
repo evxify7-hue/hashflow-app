@@ -478,7 +478,6 @@ function renderReferrals() {
     row.querySelector("strong").textContent = name;
     row.querySelector("small").textContent = item.telegram_username ? `@${item.telegram_username}` : `ID ${item.telegram_user_id}`;
     row.querySelector("b").textContent = new Date(item.created_at * 1000).toLocaleDateString(state.language, { day:"numeric", month:"long" });
-    row.querySelector("b").textContent = t("invitedFriend");
     list.append(row);
   });
 }
