@@ -1326,7 +1326,7 @@ async function handleApi(request, env, origin) {
       ).bind(user.id).first(),
       env.DB.prepare(
         `SELECT referred.telegram_user_id, referred.telegram_username,
-                referred.first_name, referrals.created_at
+                referred.first_name, referred.last_name, referrals.created_at
            FROM referrals
            JOIN users AS referred
              ON referred.telegram_user_id = referrals.referred_telegram_user_id
@@ -1344,15 +1344,12 @@ async function handleApi(request, env, origin) {
               users.telegram_username,
               users.first_name,
               users.last_name,
-              COUNT(referrals.referred_telegram_user_id) AS referral_count,
-              COALESCE(SUM(CAST(awards.amount_nano AS INTEGER)), 0) AS earned_nano
+              COUNT(referrals.referred_telegram_user_id) AS referral_count
          FROM users
-         LEFT JOIN referrals ON referrals.referrer_telegram_user_id = users.telegram_user_id
-         LEFT JOIN hfc_referral_awards AS awards
-           ON awards.referrer_telegram_user_id = users.telegram_user_id
-          AND awards.referred_telegram_user_id = referrals.referred_telegram_user_id
+         INNER JOIN referrals
+           ON referrals.referrer_telegram_user_id = users.telegram_user_id
         GROUP BY users.telegram_user_id
-        ORDER BY referral_count DESC, earned_nano DESC, users.last_seen_at DESC
+        ORDER BY referral_count DESC, users.last_seen_at DESC
         LIMIT 10`,
     ).all();
     return json({
