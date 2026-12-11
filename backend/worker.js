@@ -1340,15 +1340,20 @@ async function handleApi(request, env, origin) {
       ).bind(user.id).first(),
     ]);
     const { results: leaderboard } = await env.DB.prepare(
-      `SELECT referrer_telegram_user_id AS telegram_user_id,
-              COUNT(*) AS referral_count,
-              COALESCE(SUM(CAST(amount_nano AS INTEGER)), 0) AS earned_nano,
-              users.telegram_username, users.first_name
-         FROM hfc_referral_awards
-         JOIN users ON users.telegram_user_id = hfc_referral_awards.referrer_telegram_user_id
-        GROUP BY referrer_telegram_user_id
-        ORDER BY referral_count DESC, earned_nano DESC
-        LIMIT 50`,
+      `SELECT users.telegram_user_id,
+              users.telegram_username,
+              users.first_name,
+              users.last_name,
+              COUNT(referrals.referred_telegram_user_id) AS referral_count,
+              COALESCE(SUM(CAST(awards.amount_nano AS INTEGER)), 0) AS earned_nano
+         FROM users
+         LEFT JOIN referrals ON referrals.referrer_telegram_user_id = users.telegram_user_id
+         LEFT JOIN hfc_referral_awards AS awards
+           ON awards.referrer_telegram_user_id = users.telegram_user_id
+          AND awards.referred_telegram_user_id = referrals.referred_telegram_user_id
+        GROUP BY users.telegram_user_id
+        ORDER BY referral_count DESC, earned_nano DESC, users.last_seen_at DESC
+        LIMIT 10`,
     ).all();
     return json({
       referralLink: `https://t.me/${env.BOT_USERNAME || "hashfloww_bot"}?startapp=ref_${user.id}`,
