@@ -1233,7 +1233,7 @@ async function handleApi(request, env, origin) {
          telegram_user_id, age_confirmed_at, terms_version, accepted_at
        ) VALUES (?, ?, ?, ?)
        ON CONFLICT(telegram_user_id) DO UPDATE SET
-         age_confirmed_at = user_consents.age_confirmed_at,
+         age_confirmed_at = COALESCE(user_consents.age_confirmed_at, excluded.age_confirmed_at),
          terms_version = excluded.terms_version,
          accepted_at = excluded.accepted_at`,
     ).bind(user.id, now, current.version, now).run();
