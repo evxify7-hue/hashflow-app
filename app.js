@@ -469,8 +469,8 @@ function renderProfile() {
   const userId = telegramUser?.id || state.profile.telegram_user_id;
   const fullName = [firstName, lastName].filter(Boolean).join(" ");
   const displayName = fullName || (username ? `@${username}` : t("noUser"));
-  const nickname = username ? `@${username}` : fullName;
-  document.querySelector("#welcome-name").textContent = nickname || t("miner");
+  const nickname = username ? `@${username}` : "";
+  document.querySelector("#welcome-name").textContent = fullName || nickname || t("miner");
   document.querySelector("#welcome-prefix").textContent = telegramUser ? t("welcome") : "HashFlow_Tap";
   document.querySelector("#profile-name").textContent = fullName || nickname || `HashFlow_Tap ${t("noUser").toLowerCase()}`;
   setProfileAvatar(telegramUser?.photo_url, displayName.charAt(0).toUpperCase());
@@ -742,8 +742,8 @@ async function setupConsent() {
     const telegram = window.Telegram?.WebApp;
     if (telegram?.user) {
       const name = [telegram.user.first_name, telegram.user.last_name].filter(Boolean).join(" ");
-      const nickname = telegram.user.username ? `@${telegram.user.username}` : name;
-      document.querySelector("#welcome-name").textContent = nickname || t("miner");
+      const nickname = telegram.user.username ? `@${telegram.user.username}` : "";
+      document.querySelector("#welcome-name").textContent = name || nickname || t("miner");
       document.querySelector("#welcome-prefix").textContent = t("welcome");
       document.querySelector("#profile-name").textContent = name || nickname || `HashFlow_Tap ${t("noUser").toLowerCase()}`;
       setProfileAvatar(telegram.user.photo_url, (name || telegram.user.username || "H").charAt(0).toUpperCase());
@@ -751,10 +751,10 @@ async function setupConsent() {
       document.querySelector("#profile-username").textContent = telegram.user.username ? `@${telegram.user.username}` : t("noUsername");
       document.querySelector("#profile-telegram-id").textContent = `${name || nickname || t("noUser")} · ID ${telegram.user.id}`;
     } else {
-      document.querySelector("#welcome-name").textContent = t("miner");
-      document.querySelector("#welcome-prefix").textContent = "HashFlow_Tap";
       const fallbackName = [backendProfile?.first_name, backendProfile?.last_name].filter(Boolean).join(" ")
-        || (backendProfile?.telegram_username ? `@${backendProfile.telegram_username}` : t("noUser"));
+        || (backendProfile?.telegram_username ? `@${backendProfile.telegram_username}` : t("miner"));
+      document.querySelector("#welcome-name").textContent = fallbackName;
+      document.querySelector("#welcome-prefix").textContent = "HashFlow_Tap";
       document.querySelector("#profile-name").textContent = fallbackName;
       document.querySelector("#profile-id").textContent = backendProfile?.telegram_username ? `@${backendProfile.telegram_username}` : t("telegramAccount");
       document.querySelector("#profile-username").textContent = backendProfile?.telegram_username ? `@${backendProfile.telegram_username}` : t("noUsername");
