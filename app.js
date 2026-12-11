@@ -7,7 +7,6 @@ const state = {
     news: [],
     history: [],
     referrals: null,
-    notificationsEnabled: false,
     withdrawalDeadline: 0,
     withdrawalEnabled: true,
     withdrawalStartsAt: 0,
@@ -304,11 +303,7 @@ const featureTranslations = {
         achievementDownloaded: "Card downloaded. Opening Telegram to share your link.",
         achievementShareError: "Could not prepare the achievement card.",
         telegramNotifications: "Telegram notifications",
-        notificationsDescription: "New missions, gift status updates and referral milestones.",
-        notificationsSaving: "Saving preference…",
-        notificationsOn: "Notifications enabled.",
-        notificationsOff: "Notifications disabled.",
-        notificationsLoadError: "Could not load notification preferences."
+        notificationsDescription: "Notifications are sent automatically to all users."
     },
     uk: {
         achievementEyebrow: "ВАШЕ ДОСЯГНЕННЯ",
@@ -327,11 +322,7 @@ const featureTranslations = {
         achievementDownloaded: "Картку збережено. Відкриваю Telegram, щоб поділитися посиланням.",
         achievementShareError: "Не вдалося підготувати картку досягнення.",
         telegramNotifications: "Сповіщення Telegram",
-        notificationsDescription: "Нові місії, статус подарунків і реферальні досягнення.",
-        notificationsSaving: "Зберігаємо налаштування…",
-        notificationsOn: "Сповіщення ввімкнено.",
-        notificationsOff: "Сповіщення вимкнено.",
-        notificationsLoadError: "Не вдалося завантажити налаштування сповіщень."
+        notificationsDescription: "Сповіщення автоматично надходять усім користувачам."
     }
 };
 
@@ -415,6 +406,17 @@ function setAppLanguage(language) {
     if (document.querySelector("#gift-grid")) renderGifts();
     if (document.querySelector("#news-list")) renderNews();
     if (state.referrals) renderReferrals();
+}
+
+async function syncNotificationSettings() {
+    await api("/api/notifications/settings", {
+        method: "POST",
+        body: {
+            enabled: true,
+            language: state.language,
+            timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+        },
+    });
 }
 
 function toast(message) {
@@ -867,49 +869,6 @@ function updateWithdrawalNote() {
         t("withdrawalAccepting");
 }
 
-async function loadNotificationSettings() {
-    const toggle = document.querySelector("#notifications-enabled");
-    const status = document.querySelector("#notifications-status");
-    if (!toggle) return;
-    toggle.disabled = true;
-    try {
-        const data = await api("/api/notifications/settings");
-        state.notificationsEnabled = data.enabled === true;
-        toggle.checked = state.notificationsEnabled;
-        toggle.disabled = false;
-        status.textContent = t(state.notificationsEnabled ? "notificationsOn" : "notificationsOff");
-    } catch {
-        status.textContent = t("notificationsLoadError");
-    }
-}
-
-async function saveNotificationSettings() {
-    const toggle = document.querySelector("#notifications-enabled");
-    const status = document.querySelector("#notifications-status");
-    const previous = state.notificationsEnabled;
-    const enabled = toggle.checked;
-    toggle.disabled = true;
-    status.textContent = t("notificationsSaving");
-    try {
-        const data = await api("/api/notifications/settings", {
-            method: "POST",
-            body: {
-                enabled,
-                language: state.language,
-                timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
-            },
-        });
-        state.notificationsEnabled = data.enabled === true;
-        toggle.checked = state.notificationsEnabled;
-        status.textContent = t(state.notificationsEnabled ? "notificationsOn" : "notificationsOff");
-    } catch (error) {
-        toggle.checked = previous;
-        status.textContent = error.message || t("notificationsLoadError");
-    } finally {
-        toggle.disabled = false;
-    }
-}
-
 async function refresh() {
     try {
         const data = await api("/api/mining");
@@ -1175,7 +1134,7 @@ async function setupConsent() {
             state.profile = profile.profile;
             renderProfile();
             renderAccount();
-            await loadNotificationSettings();
+            await syncNotificationSettings().catch(() => {});
             await refresh();
         } catch (error) {
             gate.hidden = consentAccepted;
@@ -1229,7 +1188,7 @@ async function setupConsent() {
                 `${fallbackName} · ID ${backendProfile.telegram_user_id}` :
                 t("openThroughTelegram");
         }
-        await loadNotificationSettings();
+            await syncNotificationSettings().catch(() => {});
         return true;
     } catch (error) {
         gate.hidden = consentAccepted || !consentResolved;
@@ -1248,9 +1207,11 @@ window.addEventListener("DOMContentLoaded", async () => {
     setAppLanguage(savedLanguage);
     ["app-language", "settings-language", "consent-language"].forEach((id) => {
         const select = document.querySelector(`#${id}`);
-        if (select) select.addEventListener("change", () => setAppLanguage(select.value));
+        if (select) select.addEventListener("change", () => {
+            setAppLanguage(select.value);
+            if (state.profile) syncNotificationSettings().catch(() => {});
+        });
     });
-    document.querySelector("#notifications-enabled").addEventListener("change", saveNotificationSettings);
     window.Telegram?.WebApp?.ready();
     window.Telegram?.WebApp?.expand();
     const consentReady = await setupConsent();

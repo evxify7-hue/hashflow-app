@@ -1,6 +1,6 @@
 CREATE TABLE IF NOT EXISTS user_notification_preferences (
   telegram_user_id TEXT PRIMARY KEY REFERENCES users(telegram_user_id),
-  enabled INTEGER NOT NULL DEFAULT 0 CHECK (enabled IN (0, 1)),
+  enabled INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
   language TEXT NOT NULL DEFAULT 'en' CHECK (language IN ('en', 'uk')),
   timezone TEXT NOT NULL DEFAULT 'UTC',
   last_notification_at INTEGER NOT NULL DEFAULT 0,

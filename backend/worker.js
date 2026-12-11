@@ -285,6 +285,7 @@ async function authenticateTelegram(request, env) {
     username: typeof user.username === "string" ? user.username.slice(0, 64) : null,
     firstName: typeof user.first_name === "string" ? user.first_name.slice(0, 128) : null,
     lastName: typeof user.last_name === "string" ? user.last_name.slice(0, 128) : null,
+    languageCode: user.language_code === "uk" ? "uk" : "en",
     startParam: params.get("start_param")?.slice(0, 512) || null,
   };
 }
@@ -400,10 +401,9 @@ function buildNotificationMessage(language, type, values = {}, env) {
 
 async function enqueueUserNotification(env, telegramUserId, type, values = {}, now = Math.floor(Date.now() / 1000)) {
   const preference = await env.DB.prepare(
-    "SELECT enabled, language FROM user_notification_preferences WHERE telegram_user_id = ?",
+    "SELECT language FROM user_notification_preferences WHERE telegram_user_id = ?",
   ).bind(telegramUserId).first();
-  if (Number(preference?.enabled) !== 1) return false;
-  const message = buildNotificationMessage(preference.language, type, values, env);
+  const message = buildNotificationMessage(preference?.language, type, values, env);
   await env.DB.prepare(
     `INSERT INTO telegram_notification_outbox
        (id, telegram_user_id, message_text, created_at, attempts, next_attempt_at)
@@ -416,15 +416,16 @@ async function enqueueMissionNotifications(env, mission, now) {
   return env.DB.prepare(
     `INSERT OR IGNORE INTO telegram_notification_outbox
        (id, telegram_user_id, message_text, created_at, attempts, next_attempt_at)
-     SELECT 'mission-' || ? || '-' || ? || '-' || preferences.telegram_user_id,
-            preferences.telegram_user_id,
-            CASE preferences.language
+         SELECT 'mission-' || ? || '-' || ? || '-' || users.telegram_user_id,
+           users.telegram_user_id,
+           CASE COALESCE(preferences.language, 'en')
               WHEN 'uk' THEN '🆕 Нова місія в HashFlow_Tap: ' || ? || '. Відкрити: ' || ?
               ELSE '🆕 New HashFlow_Tap mission: ' || ? || '. Open: ' || ?
             END,
             ?, 0, ?
-       FROM user_notification_preferences AS preferences
-      WHERE preferences.enabled = 1`,
+       FROM users
+       LEFT JOIN user_notification_preferences AS preferences
+         ON preferences.telegram_user_id = users.telegram_user_id`,
   ).bind(
     mission.id, now,
     mission.title_uk || mission.title_en, notificationAppUrl(env),
@@ -449,8 +450,9 @@ async function deliverTelegramNotifications(env) {
   if (!env.BOT_TOKEN) return;
   const now = Math.floor(Date.now() / 1000);
   const { results } = await env.DB.prepare(
-    `SELECT queue.id, queue.telegram_user_id, queue.message_text, queue.attempts,
-            preferences.enabled, preferences.last_notification_at, preferences.timezone
+        `SELECT queue.id, queue.telegram_user_id, queue.message_text, queue.attempts,
+          COALESCE(preferences.last_notification_at, 0) AS last_notification_at,
+          COALESCE(preferences.timezone, 'UTC') AS timezone
        FROM telegram_notification_outbox AS queue
        LEFT JOIN user_notification_preferences AS preferences
          ON preferences.telegram_user_id = queue.telegram_user_id
@@ -461,10 +463,6 @@ async function deliverTelegramNotifications(env) {
   const deliveredThisRun = new Set();
 
   for (const notification of results) {
-    if (Number(notification.enabled) !== 1) {
-      await env.DB.prepare("DELETE FROM telegram_notification_outbox WHERE id = ?").bind(notification.id).run();
-      continue;
-    }
     if (isNotificationQuietHours(notification.timezone, now)) {
       await env.DB.prepare(
         "UPDATE telegram_notification_outbox SET next_attempt_at = ? WHERE id = ?",
@@ -507,7 +505,7 @@ async function deliverTelegramNotifications(env) {
         env.DB.prepare(
           `UPDATE user_notification_preferences
               SET last_notification_at = ?, updated_at = ?
-            WHERE telegram_user_id = ? AND enabled = 1`,
+            WHERE telegram_user_id = ?`,
         ).bind(now, now, notification.telegram_user_id),
       ]);
     } catch (error) {
@@ -1233,7 +1231,11 @@ async function handleApi(request, env, origin) {
          first_name = excluded.first_name,
          last_name = excluded.last_name,
          last_seen_at = excluded.last_seen_at`,
-    ).bind(user.id, user.username, user.firstName, user.lastName, now, now)];
+    ).bind(user.id, user.username, user.firstName, user.lastName, now, now), env.DB.prepare(
+      `INSERT OR IGNORE INTO user_notification_preferences (
+         telegram_user_id, enabled, language, timezone, last_notification_at, updated_at
+       ) VALUES (?, 1, ?, 'UTC', 0, ?)`,
+     ).bind(user.id, user.languageCode, now)];
     const referralMatch = /^ref_(\d{1,20})$/.exec(user.startParam || "");
     let referralStatementIndex = -1;
     if (referralMatch && referralMatch[1] !== user.id) {
@@ -1367,7 +1369,7 @@ async function handleApi(request, env, origin) {
       "SELECT enabled, language, timezone FROM user_notification_preferences WHERE telegram_user_id = ?",
     ).bind(user.id).first();
     return json({
-      enabled: Number(preference?.enabled) === 1,
+      enabled: true,
       language: preference?.language === "uk" ? "uk" : "en",
       timezone: normalizeNotificationTimeZone(preference?.timezone),
     }, 200, origin);
@@ -1387,17 +1389,12 @@ async function handleApi(request, env, origin) {
          (telegram_user_id, enabled, language, timezone, last_notification_at, updated_at)
        VALUES (?, ?, ?, ?, 0, ?)
        ON CONFLICT(telegram_user_id) DO UPDATE SET
-         enabled = excluded.enabled,
+         enabled = 1,
          language = excluded.language,
          timezone = excluded.timezone,
          updated_at = excluded.updated_at`,
-    ).bind(user.id, body.enabled ? 1 : 0, language, timezone, now).run();
-    if (!body.enabled) {
-      await env.DB.prepare(
-        "DELETE FROM telegram_notification_outbox WHERE telegram_user_id = ?",
-      ).bind(user.id).run();
-    }
-    return json({ ok: true, enabled: body.enabled, language, timezone }, 200, origin);
+    ).bind(user.id, 1, language, timezone, now).run();
+    return json({ ok: true, enabled: true, language, timezone }, 200, origin);
   }
 
   if (path === "/api/withdrawals" && request.method === "GET") {

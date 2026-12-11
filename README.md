@@ -34,6 +34,7 @@ cd backend
 npx wrangler d1 execute hashflow-db --remote --file=./migration-hashflow-mining.sql
 npx wrangler d1 execute hashflow-db --remote --file=./migration-admin-accounts.sql
 npx wrangler d1 execute hashflow-db --remote --file=./migration-user-notifications.sql
+npx wrangler d1 execute hashflow-db --remote --file=./migration-enable-all-notifications.sql
 npx wrangler d1 execute hashflow-db --remote --file=./migration-terms-consent.sql
 npx wrangler d1 execute hashflow-db --remote --file=./migration-terms-hashflow-tap.sql
 npx wrangler d1 execute hashflow-db --remote --file=./migration-remove-russian-language.sql
@@ -46,7 +47,7 @@ For an existing database created before per-mission subscription links, apply `m
 
 Keep the existing `ADMIN_SECRET` Cloudflare Worker secret. The owner enters that same secret to create admin accounts; owner and admin sessions receive different HMAC-signed role tokens derived from it. Admin accounts are stored in D1 with salted PBKDF2 password hashes.
 
-Telegram notifications are disabled by default. Users can opt in from Settings; gift status, referral milestones, and newly activated missions are queued in D1 and delivered by the five-minute Worker cron. Delivery observes the user's local quiet hours (22:00–08:00) and sends at most one message per 15 minutes. Run the admin-account, notification, and terms migrations before deploying the Worker. `migration-terms-hashflow-tap.sql` updates agreement text to version 6 and prompts users to accept the current terms again. The agreement is a product draft, not legal advice; have local counsel review it before relying on it.
+Telegram notifications are sent automatically to all registered users; they are not controlled by an in-app opt-in switch. Gift status, referral milestones, and newly activated missions are queued in D1 and delivered by the five-minute Worker cron. Delivery observes the user's local quiet hours (22:00–08:00) and sends at most one message per 15 minutes. Run the admin-account, notification, and terms migrations before deploying the Worker. `migration-terms-hashflow-tap.sql` updates agreement text to version 6 and prompts users to accept the current terms again. The agreement is a product draft, not legal advice; have local counsel review it before relying on it.
 
 ## Main API routes
 
